@@ -1,6 +1,9 @@
 import logging
 import os
 
+if __name__ == "__main__":
+    os.environ.setdefault("APP_ENV", "development")
+
 from app import app
 
 logging.getLogger("werkzeug").setLevel(logging.INFO)

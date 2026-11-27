@@ -3,8 +3,16 @@ import warnings
 
 from flask import Flask, make_response, render_template, request
 
+from app.navigation import golf_entry_url
+
 app = Flask(__name__)
 APP_ENV = os.environ.get("APP_ENV", "development").lower()
+app.config["NAVIGATION_ENV"] = os.environ.get("APP_ENV", "production").lower()
+app.config["GOLF_BASE_URL"] = os.environ.get("GOLF_BASE_URL")
+app.config["GOLF_DEV_PORT"] = int(os.environ.get("GOLF_DEV_PORT", "5002"))
+
+app.jinja_env.globals["golf_entry_url"] = golf_entry_url
+
 secret_key = os.environ.get("SECRET_KEY")
 if not secret_key:
     if APP_ENV in {"staging", "production"}:

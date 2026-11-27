@@ -15,8 +15,8 @@
 <body>
   <div class="map-page">
     <header class="map-header">
-      <a class="back-link" id="back-to-pearl" href="/winds/1"><span aria-hidden="true">←</span> Back to Pearl</a>
-      <div class="heading"><span class="wordmark">PEARL</span><h1>Bermuda live wind map</h1></div>
+      <a class="back-link" id="back-to-pearl" href="{{ url_for('winds', hours=1) }}"><span aria-hidden="true">←</span> Back to Pearl</a>
+      <div class="heading"><a class="wordmark" href="{{ url_for('winds', hours=1) }}">PEARL</a><h1>Bermuda live wind map</h1></div>
       <button class="preview-badge mode-toggle" id="wind-mode-toggle" type="button" aria-controls="explore-controls" aria-expanded="false">Explore</button>
     </header>
     <main class="map-stage" aria-label="Bermuda wind direction map">
@@ -56,7 +56,7 @@
       <div class="map-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><a href="{{ url_for('wind_map.geography') }}">Map data ↓</a></div>
     </footer>
   </div>
-  <noscript><p class="no-script">Enable JavaScript to view the map. <a href="/winds/1">Back to Pearl</a></p></noscript>
+  <noscript><p class="no-script">Enable JavaScript to view the map. <a href="{{ url_for('winds', hours=1) }}">Back to Pearl</a></p></noscript>
   <script id="map-config" type="application/json">{{ {'station': station, 'dataUrl': url_for('static', filename='wind-map/data/'), 'observationUrl': url_for('wind_map.observation'), 'pollSeconds': poll_seconds, 'staleSeconds': stale_seconds} | tojson }}</script>
   <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
   <script src="{{ url_for('static', filename='wind-map/wind.js') }}" defer></script>

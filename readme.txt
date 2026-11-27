@@ -65,7 +65,20 @@ Local environment variables needed before production-like testing:
 
 Local run command:
 
-FLASK_DEBUG=1 python3 run.py
+APP_ENV=development FLASK_DEBUG=1 python3 run.py
+
+Cross-app navigation:
+- Run Golf separately on port 5002 using its golf311 environment and run.py.
+- On localhost, private IPs and .local/.localhost hosts in development, Golf
+  links reuse the current hostname and scheme with port 5002. No LAN IP is stored.
+- GOLF_DEV_PORT overrides that destination port when Golf runs on another port.
+- GOLF_BASE_URL overrides the Golf origin (for example http://localhost:5003).
+  The Golf entry path remains /golf-map/mid-ocean.
+- run.py supplies APP_ENV=development when it is unset. WSGI imports do not.
+- Unset APP_ENV, public hosts and APP_ENV=production/staging use https://golf.upwindsports.com
+  unless GOLF_BASE_URL is explicitly set. Do not carry local overrides into production.
+- In Golf, PEARL_DEV_PORT (default 5001) and PEARL_BASE_URL configure return links.
+  These settings affect navigation only, not the wind observation feed.
 
 PythonAnywhere notes:
 

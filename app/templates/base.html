@@ -114,6 +114,10 @@
       @media (min-width: 992px){
         .navbar-nav.gap-lg-3 { gap: .9rem !important; }
       }
+      @media (min-width: 992px) and (max-width: 1199.98px){
+        .navbar-nav.gap-lg-3 { gap: .5rem !important; }
+        .navbar-nav .nav-link { font-size: 1.25rem; white-space: nowrap; }
+      }
     </style>
   </head>
 
@@ -133,12 +137,13 @@
             </a>
 
             <ul class="navbar-nav flex-column flex-lg-row align-items-center gap-lg-3">
-              <li class="nav-item"><a class="nav-link" href="/">Past hour</a></li>
+              <li class="nav-item"><a class="nav-link" href="/">Live Winds</a></li>
               <li class="nav-item"><a class="nav-link" href="/windput">Session</a></li>
               <li class="nav-item"><a class="nav-link" href="/tidal_flow">Tidal flow</a></li>
               <li class="nav-item"><a class="nav-link" href="/dewpointplus">Dew point</a></li>
               <li class="nav-item"><a class="nav-link" href="https://www.windguru.cz/32728" target="_blank" rel="noopener">Windguru</a></li>
               <li class="nav-item"><a class="nav-link" href="http://weather.bm/tools/graphics.asp?name=250KM%20SRI&user=" target="_blank" rel="noopener">BDA Radar</a></li>
+              <li class="nav-item"><a class="nav-link" href="{{ golf_entry_url() }}">Golf</a></li>
               <li class="nav-item"><a class="nav-link" href="{{ url_for('about') }}">About</a></li>
             </ul>
           </div>
