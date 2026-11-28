@@ -68,3 +68,10 @@ app/.DS_Store
 app/.DS_Store
 maintenance.on
 .DS_Store
+
+# Phase 2 installation exports and existing linked PNG favicons.
+!app/static/icons/pearl-app-*.png
+!app/static/icons/pearl-maskable-*.png
+!app/static/icons/golf-app-192.png
+!app/static/icons/favicon-16x16.png
+!app/static/icons/favicon-32x32.png

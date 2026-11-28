@@ -58,3 +58,7 @@ from app import views
 from app.wind_map import wind_map_bp
 
 app.register_blueprint(wind_map_bp)
+
+from app.installation import register_installation
+
+register_installation(app, "pearl")

@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b2033">
-  <meta name="apple-mobile-web-app-title" content="Live winds">
+  <meta name="apple-mobile-web-app-title" content="Live Winds">
   <title>Bermuda live wind map · Pearl</title>
   {% include "_analytics.html" %}
+  {% with install_ui=false %}{% include "_install_head.html" %}{% endwith %}
   <link rel="icon" href="{{ url_for('static', filename='icons/favicon.ico') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-logo-180x180_v3.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">

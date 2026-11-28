@@ -1,0 +1,49 @@
+{% macro menu_icon() -%}
+<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h22M5 16h22M5 23h13"/></svg>
+{%- endmacro %}
+{% macro share_icon() -%}
+<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 12H6v16h20V12h-5M16 20V3m-6 6 6-6 6 6"/></svg>
+{%- endmacro %}
+{% macro home_icon() -%}
+<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="4" width="24" height="24" rx="5"/><path d="M16 10v12M10 16h12"/></svg>
+{%- endmacro %}
+<dialog id="install-dialog" data-app="{{ installation.app }}" aria-labelledby="install-title">
+  <div class="install-heading"><h2 id="install-title">Install App</h2><button id="install-close" type="button" autofocus>Close</button></div>
+  <div id="install-content" class="install-content">
+    <div id="install-selection">
+      <p class="install-intro">Choose an app for your Home Screen.</p>
+      <div class="install-choices" aria-label="Choose an app">
+        {% for key, item in installation.apps.items() %}
+        <button class="install-choice" type="button" data-install-app="{{ key }}" aria-controls="install-details"><img data-install-icon="{{ item.icon }}" width="52" height="52" alt=""><span>{{ item.name }}</span></button>
+        {% endfor %}
+      </div>
+    </div>
+    <div id="install-details" hidden>
+      <div class="install-app-heading">
+        <button id="install-back" type="button" aria-label="Back to app selection"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6"/></svg>Back</button>
+        <img id="install-target-icon" width="36" height="36" alt="">
+        <h3 id="install-target" tabindex="-1"></h3>
+      </div>
+      <p id="install-message" hidden></p>
+      <section id="install-ios" aria-labelledby="install-ios-title" hidden>
+        <h4 id="install-ios-title" class="install-goal">Add to Home Screen</h4>
+        <p class="install-goal-hint">Look for this option in the Share menu.</p>
+        <ol class="install-steps" role="list">
+          <li><span class="install-number" aria-hidden="true">1</span><span class="install-symbol">{{ share_icon() }}</span><div><strong>Tap Share</strong></div>
+            <div class="install-share-fallback"><p>Can't see Share? Tap the browser menu first.</p><div class="install-browser-menu"><span class="install-symbol">{{ menu_icon() }}</span><span>Browser menu</span></div></div>
+          </li>
+          <li><span class="install-number" aria-hidden="true">2</span><span class="install-symbol">{{ home_icon() }}</span><div><strong>Tap Add to Home Screen</strong><span>Scroll down or tap View More to find it.</span></div></li>
+          <li><span class="install-number" aria-hidden="true">3</span><span class="install-symbol install-add" aria-hidden="true">Add</span><div><strong>Tap Add</strong></div></li>
+        </ol>
+      </section>
+      <ol id="install-android" class="install-steps" role="list" hidden>
+        <li><span class="install-number" aria-hidden="true">1</span><span class="install-symbol"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="7" r="1.5"/><circle cx="16" cy="16" r="1.5"/><circle cx="16" cy="25" r="1.5"/></svg></span><div><strong>Tap More</strong><span>Three-dot menu.</span></div></li>
+        <li><span class="install-number" aria-hidden="true">2</span><span class="install-symbol">{{ home_icon() }}</span><div><strong>Tap Install and create shortcut</strong></div></li>
+        <li><span class="install-number" aria-hidden="true">3</span><span class="install-symbol install-add" aria-hidden="true">Install</span><div><strong>Tap Install</strong></div></li>
+      </ol>
+      <p id="install-reassurance" class="install-reassurance" hidden><strong>You're all set!</strong></p>
+      <a id="install-handoff" class="install-link" target="_self" rel="noopener" hidden></a>
+      <details id="install-help" hidden><summary>Can't find these options?</summary><p id="install-help-text"></p></details>
+    </div>
+  </div>
+</dialog>

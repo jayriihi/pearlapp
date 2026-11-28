@@ -1,0 +1,14 @@
+<link rel="manifest" href="{{ url_for('installation_manifest') }}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+{% if installation.app == 'golf' %}
+<meta name="apple-mobile-web-app-title" content="Bermuda Golf">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/golf-apple-touch-180.png') }}">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/favicon-32x32.png') }}">
+<link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='icons/favicon-16x16.png') }}">
+{% endif %}
+{% if install_ui | default(true) %}
+<link rel="stylesheet" href="{{ url_for('static', filename='install/install.css') }}">
+<script id="install-config" type="application/json">{{ installation | tojson }}</script>
+<script src="{{ url_for('static', filename='install/install.js') }}" defer></script>
+{% endif %}
