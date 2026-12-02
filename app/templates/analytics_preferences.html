@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Analytics preferences · {{ app_name }}</title>
+  {% set install_ui = false %}{% include "_install_head.html" %}
+  <style>
+    body { font: 1rem/1.5 system-ui, sans-serif; margin: 0; color: #212529; background: #f8f9fa; }
+    main { max-width: 36rem; margin: 2rem auto; padding: 1rem; }
+    h1 { font-size: 1.5rem; } button, a { font: inherit; }
+    button { min-height: 44px; padding: .6rem 1rem; cursor: pointer; }
+    #analytics-status { font-weight: 600; } [role="alert"] { color: #9c241b; }
+  </style>
+</head>
+<body><main>
+  <h1>{{ app_name }} analytics preferences</h1>
+  <p id="analytics-status" role="status" aria-live="polite">Checking this browser/app…</p>
+  <button id="analytics-toggle" type="button" disabled>Checking preference…</button>
+  <p id="analytics-save-error" role="alert" hidden></p>
+  <p>This preference applies only to {{ app_name }} in this browser or installed app. Configure Safari and each Home Screen app separately.</p>
+  <p>This preferences page never sends analytics, including when you enable tracking.</p>
+  <p><a href="{{ return_to }}" target="_self">Return to {{ app_name }}</a></p>
+  <noscript><p>JavaScript is needed to view and change the local preference.</p></noscript>
+</main>
+<script>
+{% include "_analytics.js" %}
+UpwindAnalytics.preferences(window, document, {{ analytics_preferences | tojson }});
+</script>
+</body>
+</html>

@@ -30,8 +30,9 @@ class WindMapTests(unittest.TestCase):
         self.assertNotIn('chart.js', html)
         self.assertNotIn('bootstrap', html)
         self.assertNotIn('Pearl LIVE', html)
-        self.assertEqual(html.count('googletagmanager.com/gtag/js?id=G-BTFXTC61KN'), 1)
-        self.assertEqual(html.count("gtag('config', 'G-BTFXTC61KN')"), 1)
+        self.assertEqual(html.count('googletagmanager.com/gtag/js?id='), 1)
+        self.assertEqual(html.count("win.gtag('config', MEASUREMENT_ID)"), 1)
+        self.assertEqual(html.count('UpwindAnalytics.boot(window, document,'), 1)
         self.assertIn(str(PEARL_STATION['latitude']), html)
         self.assertIn(str(PEARL_STATION['longitude']), html)
         self.assertEqual(PEARL_STATION['bearing_reference'], 'true north')
@@ -40,7 +41,8 @@ class WindMapTests(unittest.TestCase):
     def test_all_routed_standalone_pages_use_the_shared_analytics_include(self):
         templates = Path(app.root_path) / app.template_folder
         analytics = (templates / '_analytics.html').read_text()
-        self.assertIn('G-BTFXTC61KN', analytics)
+        self.assertIn('{% include "_analytics.js" %}', analytics)
+        self.assertIn('G-BTFXTC61KN', (templates / '_analytics.js').read_text())
         for name in ('base.html', 'wind_map.html', 'chart.html', 'wind_dir.html',
                      'tidal_difference.html', 'dual_tide_plot.html'):
             with self.subTest(template=name):

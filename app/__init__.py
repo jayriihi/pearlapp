@@ -62,3 +62,7 @@ app.register_blueprint(wind_map_bp)
 from app.installation import register_installation
 
 register_installation(app, "pearl")
+
+from app.analytics_preferences import register_analytics_preferences
+
+register_analytics_preferences(app, "pearl")

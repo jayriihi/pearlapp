@@ -1,7 +1,5 @@
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-BTFXTC61KN"></script>
 <script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-BTFXTC61KN');
+{% include "_analytics.js" %}
+UpwindAnalytics.boot(window, document, {{ analytics_preferences | tojson }});
 </script>
+<style>#install-title { touch-action: manipulation; }</style>
