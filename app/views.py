@@ -1,16 +1,16 @@
 import os
 import hmac
-import requests
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from flask import render_template, request, session, jsonify, redirect, url_for, send_from_directory
+from flask import render_template, request, session, jsonify, redirect, url_for, send_from_directory, make_response
 from app import app
+from app.activity_forecast import ForecastCache, rolling_windows, current_is_usable, WARNING_AGE
+from pathlib import Path
 from app.modules import wind_data_functionsc, tide_now, sesh_tide, tidal_data_retrieval
 from app.modules.wind_data_functionsc import NoWindDataError
 from app.modules.tide_now import NoTideDataError
 from app.modules.logging_utils import log
 
-OPENWEATHER_TIMEOUT = 10
 BERMUDA_TZ = ZoneInfo("Atlantic/Bermuda")
 
 # Shared by the current-conditions card and compact legend. Chart.js receives
@@ -774,64 +774,47 @@ def tidal_flow():
 
 @app.route("/dewpointplus")
 def dewpoint():
-    api_key = os.environ.get("OPENWEATHER_API_KEY")
-    if not api_key:
-        log("[dewpointplus] OPENWEATHER_API_KEY is not set")
-        return "Dew point data temporarily unavailable.", 503
+    directory = app.config.get("ACTIVITY_FORECAST_CACHE_DIR", Path(app.instance_path) / "activity-forecast")
+    result = ForecastCache(directory).get()
+    now = datetime.now(timezone.utc).timestamp()
+    hourly, extended = rolling_windows(result.payload, now)
 
-    lat, lon = "32.3078", "-64.7505"
-    url = (
-        "https://api.openweathermap.org/data/3.0/onecall"
-        f"?lat={lat}&lon={lon}"
-        "&exclude=minutely,daily,alerts"
-        f"&appid={api_key}&units=imperial"
-    )
-    try:
-        response = requests.get(url, timeout=OPENWEATHER_TIMEOUT)
-        response.raise_for_status()
-        data = response.json()
-        current = data.get("current", {})
-        hourly_forecasts = [
-            {
-                "time": datetime.fromtimestamp(
-                    hour["dt"], tz=timezone.utc
-                ).astimezone(BERMUDA_TZ).strftime("%Y-%m-%d %H:%M"),
-                "dew_point": hour["dew_point"],
-                "temp": hour.get("temp"),
-                "humidity": hour.get("humidity"),
-            }
-            for hour in data.get("hourly", [])[:72]
-            if "dt" in hour and "dew_point" in hour
-        ]
-    except (requests.RequestException, ValueError, TypeError, KeyError) as e:
-        log(f"[dewpointplus] failed to retrieve forecast: {e}")
-        return "Dew point data temporarily unavailable.", 503
+    def bermuda_time(stamp):
+        return datetime.fromtimestamp(stamp, timezone.utc).astimezone(BERMUDA_TZ).strftime("%a %b %-d, %-I:%M %p %Z")
 
-    if not hourly_forecasts:
-        log("[dewpointplus] no hourly forecast data returned")
-        return "Dew point data temporarily unavailable.", 503
-
-    try:
-        dew_point = float(current["dew_point"])
+    current = result.payload.get("current") if result.payload else None
+    current_conditions = None
+    if current_is_usable(result.payload, now):
+        valid = datetime.fromtimestamp(current["timestamp"], timezone.utc).astimezone(BERMUDA_TZ)
+        today = datetime.fromtimestamp(now, timezone.utc).astimezone(BERMUDA_TZ).date()
         current_conditions = {
-            # This independent payload lets a garden station replace the current
-            # source later without changing the template or forecast feed.
-            "source": "OpenWeather",
-            "temperature": float(current["temp"]),
-            "humidity": float(current["humidity"]),
-            "dew_point": dew_point,
-            "updated": datetime.fromtimestamp(current["dt"], tz=timezone.utc)
-            .astimezone(BERMUDA_TZ)
-            .strftime("%-I:%M %p"),
+            "source": "Open-Meteo GFS", "temperature": current["temp"],
+            "humidity": current["humidity"], "dew_point": current["dew_point"],
+            "updated": valid.strftime("%-I:%M %p" if valid.date() == today else "%a %b %-d, %Y, %-I:%M %p"),
+            "valid_iso": valid.isoformat(),
+            "comfort": _dew_point_comfort_band(current["dew_point"]),
         }
-        current_conditions["comfort"] = _dew_point_comfort_band(dew_point)
-    except (KeyError, TypeError, ValueError, OSError, OverflowError):
-        # The hourly response is still useful if OpenWeather omits current data.
-        current_conditions = None
-
-    return render_template(
-        "dewpointplus.html",
-        forecasts=hourly_forecasts,
-        current_conditions=current_conditions,
-        comfort_bands=DEW_POINT_COMFORT_BANDS,
-    )
+    cache_status = {
+        "stale": result.payload is not None and (
+            result.refresh_failed or now - result.fetched_at > WARNING_AGE
+        ),
+        "retrieved": bermuda_time(result.fetched_at) if result.fetched_at is not None else None,
+        "unavailable": result.payload is None,
+    }
+    try:
+        response = make_response(render_template(
+            "dewpointplus.html", forecasts=hourly, extended_forecasts=extended,
+            current_conditions=current_conditions, cache_status=cache_status,
+            comfort_bands=DEW_POINT_COMFORT_BANDS,
+        ), 200 if result.payload else 503)
+    except Exception:
+        if result.refresh:
+            result.refresh.cancel()
+        raise
+    # No page/HTML cache: select both rolling windows for every page request.
+    response.headers["Cache-Control"] = "no-store"
+    if result.payload is None:
+        response.headers["Retry-After"] = "60"
+    if result.refresh:
+        response.call_on_close(result.refresh)
+    return response

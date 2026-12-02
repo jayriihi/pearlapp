@@ -1,67 +1,88 @@
 {% extends "base.html" %}
 {% block title %}Bermuda Activity Conditions{% endblock %}
 {% block content %}
+{% macro forecast_information() %}
+  <div class="conditions-meta mt-3">
+    <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · NOAA GFS · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>
+    <details><summary>Forecast information</summary>
+      {% if cache_status.retrieved %}<p class="mb-1">Forecast retrieved {{ cache_status.retrieved }}.</p>{% endif %}
+      <p class="mb-0">Fahrenheit units; UTC-aligned three-hour samples for seven days. Curves are visual guides; tooltips show supplied forecast values.</p>
+    </details>
+  </div>
+{% endmacro %}
 <style>
   .activity-page { max-width: 1080px; }
-  .activity-title { font-size: clamp(1.65rem, 4vw, 2.15rem); letter-spacing: -.02em; }
   .conditions-card, .forecast-card, .comfort-legend { border: 1px solid rgba(33,37,41,.12); border-radius: .75rem; background: #fff; box-shadow: 0 .2rem .8rem rgba(33,37,41,.05); }
   .conditions-card { border-width: 3px; }
   .eyebrow { color: #6c757d; font-size: .72rem; font-weight: 700; letter-spacing: .11em; }
   .primary-reading { font-size: clamp(2.5rem, 7vw, 4rem); font-weight: 700; letter-spacing: -.06em; line-height: .95; }
+  .current-summary { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; }
+  .current-valid { margin-left: auto; text-align: right; }
   .condition-summary { font-size: 1.05rem; font-weight: 600; }
   .support-reading { border-left: 1px solid rgba(33,37,41,.12); padding-left: 1rem; }
   .support-reading strong { display: block; font-size: 1.2rem; }
   .conditions-meta { color: #6c757d; font-size: .8rem; }
   .chart-container { height: clamp(290px, 52vw, 410px); position: relative; }
+  .forecast-heading-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .forecast-heading-copy { display: grid; }
+  .forecast-heading-copy > h2, .forecast-heading-size { grid-area: 1 / 1; }
+  .forecast-heading-copy > p, .forecast-subtitle-size { grid-area: 2 / 1; }
+  /* Reserve both views' longest text so wrapping cannot move the chart. */
+  .forecast-heading-size, .forecast-subtitle-size { visibility: hidden; pointer-events: none; }
+  .duration-controls { flex: none; }
+  .duration-controls .btn { min-height: 44px; font-size: .84rem; padding: .35rem .4rem; }
+  .forecast-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+  .forecast-status { font-size: .8rem; color: #6c757d; margin: 0 0 .5rem; }
+  @media (max-width: 575.98px) { .forecast-heading-row { width: 100%; flex-wrap: wrap; } }
   .metric-controls .btn { font-size: .84rem; padding: .35rem .65rem; }
+  .forecast-header .metric-controls { max-width: 100%; flex-wrap: wrap; }
   .comfort-legend { padding: 1rem; }
   .legend-items { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .45rem; }
   .legend-item { border-radius: .4rem; font-size: .75rem; min-width: 0; padding: .35rem .45rem; }
   .legend-item span { display: block; white-space: normal; }
-  @media (max-width: 575.98px) { .activity-page { padding-left: 1rem !important; padding-right: 1rem !important; } .conditions-card { padding: 1.1rem !important; } .support-reading { border-left: 0; border-top: 1px solid rgba(33,37,41,.12); padding: .65rem 0 0; } .legend-items { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .35rem; } .legend-item { font-size: .72rem; padding: .3rem .35rem; } .forecast-card { padding: 1rem !important; } }
+  @media (max-width: 575.98px) { .activity-page { padding-left: 1rem !important; padding-right: 1rem !important; } .legend-items { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .35rem; } .legend-item { font-size: .72rem; padding: .3rem .35rem; } .forecast-card { padding: 1rem !important; } }
+  @media (max-width: 575.98px) {
+    .activity-page { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+    .conditions-card { padding: .75rem !important; margin-bottom: 1rem !important; }
+    .current-layout { --bs-gutter-x: 0; --bs-gutter-y: 0; gap: .3rem .75rem; margin: 0; }
+    .current-primary, .current-support, .current-secondary { display: contents; }
+    .current-layout #conditions-heading { order: 0; flex: 0 0 100%; margin-bottom: .2rem !important; }
+    .current-layout .dew-reading { order: 1; flex: 1.2 1 5rem; }
+    .current-layout .support-reading { width: auto; margin: 0; padding: 0 0 0 .65rem; border-top: 0; border-left: 1px solid rgba(33,37,41,.12); }
+    .current-temperature { order: 2; flex: 1 1 5.75rem; }
+    .current-humidity { order: 3; flex: .9 1 4.75rem; }
+    .current-layout .current-summary { order: 4; flex: 0 0 100%; margin-top: .1rem !important; }
+  }
+  @media (max-width: 359.98px) {
+    .current-layout .dew-reading { flex-basis: 100%; }
+    .current-layout .current-summary { order: 2; }
+    .current-temperature { order: 3; }
+    .current-humidity { order: 4; }
+  }
 </style>
 
 <main class="container activity-page py-4 px-3 px-md-4">
-  <h1 class="activity-title mb-4">Bermuda Activity Conditions</h1>
   {% if current_conditions %}
     <section class="conditions-card p-3 p-md-4 mb-4" style="border-color: {{ current_conditions.comfort.color }};" aria-labelledby="conditions-heading">
-      <div class="row align-items-center g-3">
-        <div class="col-sm-5"><div id="conditions-heading" class="eyebrow mb-2">CURRENT CONDITIONS</div><div class="primary-reading">{{ current_conditions.dew_point|round|int }}°F</div><div class="eyebrow mt-1">DEW POINT</div><div class="condition-summary mt-2" style="color: {{ current_conditions.comfort.color }};">{{ current_conditions.comfort.description }}</div></div>
-        <div class="col-sm-7"><div class="row g-3"><div class="col-6 support-reading"><strong>{{ current_conditions.temperature|round|int }}°F</strong><span class="text-muted small">Temperature</span></div><div class="col-6 support-reading"><strong>{{ current_conditions.humidity|round|int }}%</strong><span class="text-muted small">Humidity</span></div></div><div class="conditions-meta mt-3">Current conditions · {{ current_conditions.source }} · Updated {{ current_conditions.updated }} Bermuda time</div></div>
+      <div class="row align-items-center g-3 current-layout">
+        <div class="col-sm-5 current-primary"><div id="conditions-heading" class="eyebrow mb-2">BERMUDA CURRENT CONDITIONS</div><div class="dew-reading"><div class="primary-reading">{{ current_conditions.dew_point|round|int }}°F</div><div class="eyebrow mt-1">DEW POINT</div></div></div>
+        <div class="col-sm-7 current-support"><div class="row g-3 current-secondary"><div class="col-6 support-reading current-temperature"><strong>{{ current_conditions.temperature|round|int }}°F</strong><span class="text-muted small">Temperature</span></div><div class="col-6 support-reading current-humidity"><strong>{{ current_conditions.humidity|round|int }}%</strong><span class="text-muted small">Humidity</span></div></div></div>
+        <div class="col-12 current-summary mt-2"><div class="condition-summary" style="color: {{ current_conditions.comfort.color }};">{{ current_conditions.comfort.description }}</div><time class="conditions-meta current-valid" datetime="{{ current_conditions.valid_iso }}">Valid {{ current_conditions.updated }}</time></div>
       </div>
     </section>
+  {% else %}
+    <section class="conditions-card p-3 p-md-4 mb-4"><div class="eyebrow mb-2">BERMUDA CURRENT CONDITIONS</div><p class="mb-0">Current model conditions temporarily unavailable.</p></section>
   {% endif %}
+  {% if cache_status.stale %}<p class="small text-warning-emphasis" role="status">Forecast update delayed. Last successful retrieval: {{ cache_status.retrieved }} Bermuda time.</p>{% elif cache_status.unavailable %}<p class="small text-muted" role="status">Forecast temporarily unavailable. Please try again shortly.</p>{% endif %}
   <section class="forecast-card p-3 p-md-4 mb-3" aria-labelledby="forecast-heading">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 id="forecast-heading" class="h4 mb-0">Three-day forecast</h2><p class="text-muted small mb-0">Hourly conditions</p></div><div class="btn-group metric-controls" role="group" aria-label="Forecast metric"><button type="button" class="btn btn-dark active" data-metric="dew">Dew Point</button><button type="button" class="btn btn-outline-secondary" data-metric="temp">Temperature</button><button type="button" class="btn btn-outline-secondary" data-metric="humidity">Humidity</button></div></div>
+    <div class="forecast-header mb-3"><div class="forecast-heading-row"><div class="forecast-heading-copy"><span class="forecast-heading-size h4 mb-0" aria-hidden="true">48-hour forecast</span><span class="forecast-subtitle-size small mb-0" aria-hidden="true">Three-hourly conditions</span><h2 id="forecast-heading" class="h4 mb-0">48-hour forecast</h2><p id="forecast-subtitle" class="text-muted small mb-0">Hourly conditions</p></div><div class="btn-group duration-controls" role="group" aria-label="Forecast duration"><button type="button" class="btn btn-dark active" data-duration="48h" aria-pressed="true">48 hours</button><button type="button" class="btn btn-outline-secondary" data-duration="7d" aria-pressed="false">7 days</button></div></div><div class="btn-group metric-controls" role="group" aria-label="Forecast metric"><button type="button" class="btn btn-dark active" data-metric="dew">Dew Point</button><button type="button" class="btn btn-outline-secondary" data-metric="temp">Temperature</button><button type="button" class="btn btn-outline-secondary" data-metric="humidity">Humidity</button></div></div>
+    <p id="forecast-status" class="forecast-status" role="status" hidden></p>
     <div class="chart-container"><canvas id="dewPointChart"></canvas></div>
   </section>
   <section class="comfort-legend mb-4" aria-labelledby="comfort-heading"><h2 id="comfort-heading" class="h6 mb-2">Outdoor activity comfort scale</h2><div class="legend-items">{% for band in comfort_bands %}{% set legend_color = band.chart_color if band.chart_color else band.color %}{% set legend_text_color = '#212529' if band.chart_color else band.text_color %}<div class="legend-item" style="background: {{ legend_color }}; color: {{ legend_text_color }};"><span>{{ band.range }} — {{ band.description }}</span></div>{% endfor %}</div></section>
+  {{ forecast_information() }}
 </main>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-  const comfortBands = {{ comfort_bands | tojson }};
-  const comfortBandsPlugin = { id: 'comfortBands', beforeDraw(chart) { if (chart.$metric !== 'dew') return; const {ctx, chartArea, scales:{y}} = chart; if (!chartArea || !y) return; comfortBands.forEach(band => { const from=Math.max(45, band.minimum), to=Math.min(85, band.maximum === null ? 85 : band.maximum); if (to <= from) return; ctx.fillStyle=band.chart_color || band.color; ctx.fillRect(chartArea.left,y.getPixelForValue(to),chartArea.right-chartArea.left,y.getPixelForValue(from)-y.getPixelForValue(to)); }); } };
-  document.addEventListener('DOMContentLoaded', () => {
-    const forecasts = {{ forecasts | tojson }};
-    const labels = forecasts.map(item => item.time), values = {dew: forecasts.map(item => item.dew_point), temp: forecasts.map(item => item.temp), humidity: forecasts.map(item => item.humidity)};
-    const configs = {dew:{label:'Dew Point (°F)',tooltipLabel:'Dew Point',unit:'°F',color:'#1f2933',title:'Dew point (°F)'},temp:{label:'Temperature (°F)',tooltipLabel:'Temperature',unit:'°F',color:'#b45309',title:'Temperature (°F)'},humidity:{label:'Relative Humidity (%)',tooltipLabel:'Humidity',unit:'%',color:'#2563a8',title:'Relative humidity (%)'}};
-    const hourAt = index => Number(labels[index].slice(-5,-3));
-    function tickLabel(value,index) { const [date,time]=labels[index].split(' '), [year,month,day]=date.split('-').map(Number), hour=Number(time.slice(0,2)), interval=this.chart.width < 520 ? 12 : 6; if(hour % interval && index !== 0) return ''; const dateValue=new Date(year,month-1,day,hour), dayName=dateValue.toLocaleDateString('en-US',{weekday:'short'}), hourLabel=dateValue.toLocaleTimeString('en-US',{hour:'numeric'}); return hour===0 || index===0 ? [dayName,hourLabel] : hourLabel; }
-    const formatForecastTime = index => { const [date,time]=labels[index].split(' '), [year,month,day]=date.split('-').map(Number), [hour,minute]=time.split(':').map(Number), value=new Date(year,month-1,day,hour,minute); return `${value.toLocaleDateString('en-US',{weekday:'short'})} ${value.toLocaleTimeString('en-US',{hour:'numeric'})}`; };
-    const chart = new Chart(document.getElementById('dewPointChart'), {type:'line',data:{labels,datasets:[{data:values.dew,label:configs.dew.label,borderColor:configs.dew.color,borderWidth:2.5,tension:.28,pointRadius:0,pointHoverRadius:4,pointHitRadius:12}]},options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},onClick(event,ignored,activeChart) { const points=activeChart.getElementsAtEventForMode(event,'nearest',{intersect:true},false), active=activeChart.tooltip.getActiveElements(); if(!points.length || active.some(point => points[0].datasetIndex === point.datasetIndex && points[0].index === point.index)) { activeChart.tooltip.setActiveElements([],{x:0,y:0}); activeChart.update(); return; } const point=points[0], position=activeChart.getDatasetMeta(point.datasetIndex).data[point.index].getProps(['x','y'],true); activeChart.tooltip.setActiveElements([point],position); activeChart.update(); },scales:{x:{grid:{color:context => hourAt(context.index) === 0 ? 'rgba(33,37,41,.24)' : hourAt(context.index) % 6 === 0 ? 'rgba(33,37,41,.10)' : 'transparent',lineWidth:context => hourAt(context.index) === 0 ? 1.25 : 1},ticks:{autoSkip:false,maxRotation:0,font:{size:11},callback:tickLabel}},y:{min:45,max:85,ticks:{stepSize:5},title:{display:true,text:configs.dew.title},grid:{color:'rgba(33,37,41,.10)'}}},plugins:{legend:{display:false},tooltip:{callbacks:{title:items => formatForecastTime(items[0].dataIndex),label:item => { const config=configs[chart.$metric]; return `${config.tooltipLabel}: ${Number(item.parsed.y).toFixed(1)}${config.unit}`; }}}}},plugins:[comfortBandsPlugin]});
-    chart.$metric='dew'; chart.update();
-    // Chart.js only receives events on its canvas. This explicit document-level
-    // pointer handler clears a touch-pinned tooltip when the user taps elsewhere.
-    const dismissActiveTooltip = () => {
-      chart.setActiveElements([]);
-      chart.tooltip.setActiveElements([], {x: 0, y: 0});
-      chart.update('none');
-    };
-    const dismissOutsideChart = event => {
-      if (!chart.canvas.contains(event.target)) dismissActiveTooltip();
-    };
-    document.addEventListener('pointerdown', dismissOutsideChart, true);
-    document.querySelectorAll('[data-metric]').forEach(button => button.addEventListener('click', () => { const metric=button.dataset.metric, config=configs[metric]; chart.$metric=metric; chart.data.datasets[0].data=values[metric]; chart.data.datasets[0].label=config.label; chart.data.datasets[0].borderColor=config.color; chart.options.scales.y.title.text=config.title; if(metric==='dew'){chart.options.scales.y.min=45;chart.options.scales.y.max=85;chart.options.scales.y.ticks.stepSize=5;} else if(metric==='humidity'){chart.options.scales.y.min=0;chart.options.scales.y.max=100;chart.options.scales.y.ticks.stepSize=10;} else {chart.options.scales.y.min=undefined;chart.options.scales.y.max=undefined;chart.options.scales.y.ticks.stepSize=undefined;} document.querySelectorAll('[data-metric]').forEach(control => {control.classList.toggle('btn-dark',control===button);control.classList.toggle('active',control===button);control.classList.toggle('btn-outline-secondary',control!==button);}); chart.update(); }));
-  });
-</script>
+<script id="activity-forecast-config" type="application/json">{{ {'hourly': forecasts, 'extended': extended_forecasts, 'comfortBands': comfort_bands} | tojson }}</script>
+<script src="{{ url_for('static', filename='activity-forecast.js') }}" defer></script>
 {% endblock %}

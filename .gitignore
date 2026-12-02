@@ -75,3 +75,6 @@ maintenance.on
 !app/static/icons/golf-app-192.png
 !app/static/icons/favicon-16x16.png
 !app/static/icons/favicon-32x32.png
+
+# Shared Activity Conditions weather cache; never deployment source.
+/instance/activity-forecast/
