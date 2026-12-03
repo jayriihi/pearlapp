@@ -237,3 +237,121 @@ through the established procedure. The previous known production baseline is
 `2292fe1`; re-confirm it at deployment time. Retained OpenWeather credentials
 allow the old implementation to resume. The isolated GFS instance cache is
 ignored by old code; do not delete a live lock file during rollback.
+
+## Resume freshness and diagnostics (local implementation)
+
+Branch `activity-conditions-resume-reliability` starts from the clean production
+baseline `dc90143`. This work changes Activity Conditions only. The approved
+presentation, chart/tooltip code, Live Winds resume logic, tides, navigation,
+installation and Golf remain unchanged.
+
+`activity-resume.js` checks on visible `visibilitychange`, `pageshow` (including
+history restoration), focus and online events. There is no interval, delayed
+network retry, background browser task or provider fetch. One zero-delay callback
+coalesces an event burst after iOS settles visibility. A qualifying event performs
+one full page reload through the existing `refreshPearlPage()` helper.
+
+Thresholds:
+
+- **Document age: ten minutes**, measured from server render metadata using elapsed
+  device time. This matches the cache refresh interval and avoids reloads for
+  brief app switches. It is not based on cache retrieval age: an ordinary warm
+  response awaiting its response-close refresh must not immediately reload.
+- **Current validity: thirty minutes**. A resumed document exceeding the existing
+  model-current expiry is revalidated even if the document itself is younger than
+  ten minutes. The server expiry policy is unchanged.
+- **Unavailable current conditions: sixty seconds after rendering** before an
+  event can attempt recovery. Initial load events do not immediately retry a
+  request the server has just handled.
+- **Retry guard: sixty seconds per tab**, persisted in sessionStorage under
+  `upwind:activity:resume:v1` before navigation. A returning response extends the
+  guard to at least sixty seconds after rendering, preventing slow or unsuccessful
+  reload loops. The server's later retry deadline always takes precedence.
+
+The browser clock is aligned to the rendered server timestamp at mount; timezone
+or a pre-existing device clock offset cannot make a new page immediately stale.
+No reload occurs while hidden or offline. Restored documents reread the tab guard
+rather than relying on a stale in-memory copy. If sessionStorage is blocked,
+unwritable or corrupt, automatic revalidation is disabled to avoid loops; manual
+reload/navigation remains available. Moving the device clock while a document is
+open can still affect elapsed-time decisions.
+
+Fresh retained documents preserve their selected duration and metric. Every new
+load or reload still initializes at 48 hours. Lifecycle checks emit no analytics
+and do not invoke duration buttons or rebuild the chart. An actual reload can
+produce the normal page view for visitors who have not opted out; analytics
+exclusion continues to apply.
+
+The ten-minute server interval, response-close warm refresh, synchronous recovery,
+shared POSIX lock, atomic JSON replacement, failure backoff, current/forecast
+expiry and warning policy are unchanged. `ForecastResult.retry_at` exposes the
+existing failure file's deadline for the client; it does not establish a separate
+server retry policy.
+
+The forecast logger enables INFO for this module only. Each completed upstream
+refresh writes one JSON diagnostic with synchronous/background mode, success or
+failure, duration, retrieval age before/after, UTC retrieval/current-valid times,
+current age, failure category/reason and retry deadline. Lock contention writes a
+single result (busy, acquired, peer_refreshed or timeout), with wait duration.
+Failures/timeouts use WARNING. Ordinary hits and ordinary backoff hits remain
+quiet. HTTP status and known validation reasons are allowed; arbitrary exception
+messages, URLs, credentials, response bodies, filesystem paths and visitor details
+are never included. These records distinguish a freshly retrieved but expired
+current estimate from network failure or old cached data.
+
+Local verification:
+
+```sh
+python -m unittest discover -s tests -p 'test_*.py' -q
+node --test tests/*.test.cjs
+python tools/review_activity_forecast.py --render-only --output /private/tmp/upwind-activity-resume/fixtures
+python tools/review_activity_resume.py --rendered /private/tmp/upwind-activity-resume/fixtures
+python tools/review_activity_forecast.py --rendered /private/tmp/upwind-activity-resume/fixtures --output /private/tmp/upwind-activity-resume/charts
+```
+
+Browser commands use the existing optional Playwright environment and local static
+server. Failure, backoff, elapsed time and server metadata are isolated fixtures;
+no production failure simulation or cache mutation is performed. Browser tests
+cover Chrome/WebKit brief and extended suspension, expired current validity,
+unavailable recovery, continuing outage, persisted cooldown, history restoration,
+offline/online and hidden/visible transitions, coalescing, blocked storage, hourly
+defaults and absence of extra duration analytics. Chart regressions cover all six
+views and touch tooltip dismissal. Actual iPhone OS suspension, process eviction
+and storage policy still require physical testing.
+
+For physical review, use `http://localhost:5001/dewpointplus` on the Mac and
+`http://<Mac-LAN-IP>:5001/dewpointplus` on the same Wi-Fi iPhone. Select seven days,
+switch away briefly and return: the retained fresh view should stay selected.
+Return after ten minutes: one full refresh should restore the 48-hour default.
+Test both Safari and the existing local Home Screen app, including history Back
+and offline/online. During a genuine outage/backoff, a new request may still show
+unavailable conditions; with no polling or scheduled retry, recovery is attempted
+on the next eligible lifecycle event or manual navigation/refresh. No production
+outage or cache clearing is needed for this review; use fixtures for failure cases.
+
+### Touch tooltip release regression
+
+Tooltip timing follows native `touchstart` / `touchend` / `touchcancel`, matching
+Chart.js's touch input path. A stationary first tap does not need movement or a
+matching PointerEvent pair to arm its two-second release timer. Pointer handling
+remains a fallback for pointer-only input. Combined native/pointer streams produce
+one timer; compatibility mouse events cannot cancel it. Native touches are tracked
+until the final finger is released, and passive listeners preserve scrolling.
+Retouching cancels dismissal; outside touch/pointer input dismisses immediately.
+Desktop hover, chart options, resume freshness and caching are unchanged.
+
+`tools/review_activity_tooltips.py` tests all six combinations in Chrome/WebKit:
+first stationary graph contact on a new page, first contact after an automatic
+resume reload, native-touch-only stationary taps, and desktop hover. Fresh-page
+cases also check dragging, holding, retouching and outside dismissal. It checks
+that no requests, chart reconstruction or duration-selection events result from
+tooltip interactions. Run with the existing optional Playwright environment:
+
+```sh
+python tools/review_activity_tooltips.py --rendered /private/tmp/upwind-activity-resume/fixtures
+```
+
+The native-touch-only browser sequence reproduces the previous stuck tooltip and
+now dismisses it. It is a synthetic regression, not a capture of the physical
+phone's exact event stream; repeat the first-tap test on the actual iPhone after
+reloading the local page to obtain the new script.

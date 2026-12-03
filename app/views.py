@@ -806,6 +806,12 @@ def dewpoint():
             "dewpointplus.html", forecasts=hourly, extended_forecasts=extended,
             current_conditions=current_conditions, cache_status=cache_status,
             comfort_bands=DEW_POINT_COMFORT_BANDS,
+            resume_freshness={
+                "rendered_at": now,
+                "current_available": current_conditions is not None,
+                "current_valid_at": current["timestamp"] if current_conditions else None,
+                "retry_at": result.retry_at,
+            },
         ), 200 if result.payload else 503)
     except Exception:
         if result.refresh:

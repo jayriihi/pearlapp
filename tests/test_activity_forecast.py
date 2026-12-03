@@ -541,3 +541,96 @@ class ActivityForecastTests(unittest.TestCase):
         self.assertEqual(first.exitcode,0)
         self.assertIsNotNone(self.cache.get().payload)
         self.fetch.assert_not_called()
+
+    def diagnostic_records(self, captured):
+        return [json.loads(record.getMessage().split('Activity forecast ', 1)[1])
+                for record in captured.records if record.getMessage().startswith('Activity forecast {')]
+
+    def test_refresh_diagnostics_distinguish_sync_background_and_quiet_hits(self):
+        with self.assertLogs(weather.LOG, level='INFO') as captured:
+            self.cache.get()
+        record = self.diagnostic_records(captured)[0]
+        self.assertEqual((record['mode'], record['outcome']), ('synchronous', 'success'))
+        self.assertEqual(record['cache_age_seconds'], 0)
+        self.assertEqual(record['current_age_seconds'], 0)
+        self.assertIsNotNone(record['current_valid_at'])
+        self.assertGreaterEqual(record['duration_ms'], 0)
+        with self.assertNoLogs(weather.LOG, level='INFO'):
+            self.cache.get()
+        self.now += weather.TTL + 1
+        with self.assertNoLogs(weather.LOG, level='INFO'):
+            pending = self.cache.get().refresh
+        with self.assertLogs(weather.LOG, level='INFO') as captured:
+            pending()
+        record = self.diagnostic_records(captured)[0]
+        self.assertEqual(record['mode'], 'background')
+        self.assertEqual(record['cache_age_before_seconds'], weather.TTL + 1)
+
+    def test_resume_metadata_exposes_render_clock_current_validity_and_server_backoff(self):
+        self.cache.get(); self.now += 7200
+        self.fetch.side_effect = weather.requests.Timeout('https://secret.example/?apikey=DO_NOT_LOG')
+        with self.assertLogs(weather.LOG, level='WARNING') as captured:
+            response, config = self.page()
+        record = self.diagnostic_records(captured)[0]
+        self.assertEqual(record['failure_category'], 'timeout')
+        self.assertEqual(record['mode'], 'synchronous')
+        self.assertNotIn('DO_NOT_LOG', '\n'.join(captured.output))
+        self.assertEqual(config['freshness'], {'rendered_at':self.now, 'current_available':False,
+                                               'current_valid_at':None, 'retry_at':self.now+60})
+        self.assertEqual(record['retry_at'], datetime.fromtimestamp(self.now+60, timezone.utc).isoformat())
+        response.close()
+        self.now += 61; self.fetch.side_effect = lambda: weather.normalize(fixture(self.now))
+        response, config = self.page()
+        self.assertTrue(config['freshness']['current_available'])
+        self.assertEqual(config['freshness']['current_valid_at'], weather.normalize(fixture(self.now))['current']['timestamp'])
+        self.assertEqual(config['freshness']['retry_at'], 0)
+        response.close()
+
+    def test_expired_upstream_current_is_distinguishable_from_transport_failure(self):
+        self.fetch.side_effect = lambda: weather.normalize(fixture(self.now-3600))
+        with self.assertLogs(weather.LOG, level='WARNING') as captured:
+            self.cache.get()
+        record = self.diagnostic_records(captured)[0]
+        self.assertEqual(record['failure_category'], 'validation')
+        self.assertEqual(record['reason'], 'Response has no usable current estimate')
+        self.assertEqual(record['current_age_seconds'], 3600)
+        self.assertEqual(record['cache_age_seconds'], 0)
+
+    def test_diagnostic_reasons_do_not_expose_urls_paths_or_arbitrary_exceptions(self):
+        secret = 'https://user:password@example.test/?apikey=DO_NOT_LOG'
+        response = Mock(status_code=429, headers={'Retry-After':'120'})
+        error = weather.requests.HTTPError(secret, response=response)
+        self.fetch.side_effect = error
+        with self.assertLogs(weather.LOG, level='WARNING') as captured:
+            result = self.cache.get()
+        record = self.diagnostic_records(captured)[0]
+        self.assertEqual((record['failure_category'], record['reason']), ('http', 'upstream HTTP 429'))
+        self.assertEqual(result.retry_at, self.now+120)
+        self.assertNotIn(secret, '\n'.join(captured.output))
+        for error in [ValueError(secret), KeyError(secret), OSError(13, secret), weather.requests.ConnectionError(secret)]:
+            self.assertNotIn(secret, str(weather.failure_details(error)))
+
+    def test_lock_timeout_diagnostic_has_mode_wait_and_cached_model_age(self):
+        self.cache.get(); self.now += 7200
+        elapsed=[0.0]
+        cache=weather.ForecastCache(self.temp.name, clock=lambda:self.now, fetch=self.fetch,
+                                   monotonic=lambda:elapsed[0], sleep=lambda seconds:elapsed.__setitem__(0,elapsed[0]+seconds))
+        with Path(self.temp.name,'refresh.lock').open('a+b') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with self.assertLogs(weather.LOG, level='WARNING') as captured:
+                cache.get()
+        record=self.diagnostic_records(captured)[0]
+        self.assertEqual((record['event'],record['mode'],record['outcome']),('lock','synchronous','timeout'))
+        self.assertEqual(record['duration_ms'],2000)
+        self.assertEqual(record['cache_age_seconds'],7200)
+        self.assertEqual(self.fetch.call_count,1)
+
+    def test_success_diagnostics_reach_wsgi_error_stream_without_root_configuration(self):
+        from contextlib import redirect_stderr
+        import io
+        stream=io.StringIO()
+        with redirect_stderr(stream):
+            self.cache.get()
+        self.assertIn('"mode": "synchronous"',stream.getvalue())
+        self.assertIn('"outcome": "success"',stream.getvalue())
+        self.assertFalse(weather.LOG.propagate)

@@ -102,6 +102,8 @@
     }
     let tooltipDismissTimer = null;
     const touchingPointers = new Set();
+    const nativeTouches = new Set();
+    let nativeTouchSequence = false;
     function cancelTooltipDismissal() {
       if (tooltipDismissTimer !== null) win.clearTimeout(tooltipDismissTimer);
       tooltipDismissTimer = null;
@@ -134,21 +136,44 @@
     }
     doc.addEventListener('pointerdown', event => {
       if (!chart.canvas.contains(event.target)) { dismissActiveTooltip(); chart.update('none'); }
-      else {
+      else if (event.pointerType === 'touch') {
+        if (!touchingPointers.size && !nativeTouches.size) nativeTouchSequence = false;
         cancelTooltipDismissal();
-        if (event.pointerType === 'touch') touchingPointers.add(event.pointerId);
+        touchingPointers.add(event.pointerId);
       }
     }, true);
-    function releaseTouch(event) {
-      if (!touchingPointers.delete(event.pointerId) || touchingPointers.size) return;
+    function scheduleTooltipDismissal() {
       cancelTooltipDismissal();
       tooltipDismissTimer = win.setTimeout(() => {
         tooltipDismissTimer = null;
         dismissActiveTooltip(); chart.update('none');
       }, 2000);
     }
+    function releaseTouch(event) {
+      if (!touchingPointers.delete(event.pointerId) || touchingPointers.size || nativeTouchSequence) return;
+      scheduleTooltipDismissal();
+    }
     doc.addEventListener('pointerup', releaseTouch, true);
     doc.addEventListener('pointercancel', releaseTouch, true);
+    // Chart.js opens touch tooltips from touchstart/touchmove. Use that same
+    // native lifecycle for stationary first taps too, even without pointer events.
+    // Keep pointer handling as a fallback; compatibility mouse events must not
+    // cancel a touch release's timer or arm a separate desktop-hover timer.
+    doc.addEventListener('touchstart', event => {
+      if (!chart.canvas.contains(event.target)) { dismissActiveTooltip(); chart.update('none'); return; }
+      nativeTouchSequence = true;
+      cancelTooltipDismissal();
+      Array.from(event.changedTouches).forEach(touch => nativeTouches.add(touch.identifier));
+    }, {capture: true, passive: true});
+    function releaseNativeTouch(event) {
+      let released = false;
+      Array.from(event.changedTouches).forEach(touch => { if (nativeTouches.delete(touch.identifier)) released = true; });
+      if (!released || nativeTouches.size) return;
+      touchingPointers.clear();
+      scheduleTooltipDismissal();
+    }
+    doc.addEventListener('touchend', releaseNativeTouch, {capture: true, passive: true});
+    doc.addEventListener('touchcancel', releaseNativeTouch, {capture: true, passive: true});
     metricButtons.forEach(button => button.addEventListener('click', () => { metric = button.dataset.metric; render(); }));
     durationButtons.forEach(button => button.addEventListener('click', () => {
       const next = button.dataset.duration;

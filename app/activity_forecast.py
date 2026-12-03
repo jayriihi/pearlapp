@@ -18,6 +18,7 @@ import tempfile
 import time
 
 import requests
+from flask.logging import default_handler
 
 URL = "https://api.open-meteo.com/v1/forecast"
 PARAMS = {
@@ -36,6 +37,38 @@ LOCK_WAIT = 2.0
 LOCK_POLL = 0.05
 FIELDS = {"temp": "temperature_2m", "humidity": "relative_humidity_2m", "dew_point": "dew_point_2m"}
 LOG = logging.getLogger(__name__)
+# Only this module's infrequent refresh/lock diagnostics; ordinary hits stay quiet.
+LOG.setLevel(logging.INFO)
+# A bare WSGI import may have no parent handlers (lastResort drops INFO).
+# Use Flask's request-aware WSGI error stream, scoped here without duplicates.
+if not LOG.handlers:
+    LOG.addHandler(default_handler)
+LOG.propagate = False
+
+
+def failure_details(error):
+    """Never include request URLs, response bodies, paths or arbitrary messages."""
+    if isinstance(error, requests.Timeout):
+        return "timeout", "upstream request timed out"
+    if isinstance(error, requests.HTTPError):
+        status = getattr(getattr(error, "response", None), "status_code", None)
+        return "http", f"upstream HTTP {status if isinstance(status, int) else 'error'}"
+    if isinstance(error, requests.ConnectionError):
+        return "connection", "upstream connection failed"
+    if isinstance(error, requests.exceptions.JSONDecodeError):
+        return "validation", "invalid upstream JSON"
+    if isinstance(error, requests.RequestException):
+        return "network", "upstream request failed"
+    if isinstance(error, OSError):
+        return "cache_io", f"cache I/O error (errno={error.errno})"
+    safe_reasons = {
+        "Invalid forecast response", "Invalid hourly timeline", "Unexpected forecast units",
+        "No usable forecast values", "Response has no forward hourly coverage",
+        "Truncated response would discard usable extended coverage",
+        "Response has no usable current estimate",
+    }
+    reason = str(error) if isinstance(error, ValueError) else ""
+    return "validation", reason if reason in safe_reasons else "invalid or incomplete forecast payload"
 
 
 def number(value):
@@ -130,6 +163,7 @@ class ForecastResult:
     stale: bool = False
     refresh: object = None
     refresh_failed: bool = False
+    retry_at: float | None = None
 
 
 class PendingRefresh:
@@ -139,7 +173,7 @@ class PendingRefresh:
     def __call__(self):
         if self.lock is not None:
             lock, self.lock = self.lock, None
-            self.cache._refresh(lock)
+            self.cache._refresh(lock, mode="background")
 
     def cancel(self):
         if self.lock is not None:
@@ -212,16 +246,40 @@ class ForecastCache:
                 os.unlink(temporary)
 
     def _result(self, entry, now):
+        failure = self._read("failure-v1.json") or {}
+        retry_at = number(failure.get("retry_at"))
         if entry and 0 <= now - entry["fetched_at"] <= MAX_FORECAST_AGE:
             hourly, extended = rolling_windows(entry["payload"], now)
             if has_values(hourly) or has_values(extended):
-                failure = self._read("failure-v1.json") or {}
                 failures = number(failure.get("failures"))
                 return ForecastResult(
                     entry["payload"], entry["fetched_at"], now - entry["fetched_at"] >= TTL,
                     refresh_failed=failures is not None and failures > 0,
+                    retry_at=retry_at,
                 )
-        return ForecastResult()
+        return ForecastResult(retry_at=retry_at)
+
+    def _diagnostic(self, event, mode, outcome, started, *, error=None, cache_age_before=None):
+        now = self.clock()
+        entry = self._entry()
+        current = entry["payload"].get("current") if entry else None
+        def iso(stamp):
+            return datetime.fromtimestamp(stamp, timezone.utc).isoformat() if number(stamp) is not None and 946684800 <= stamp <= 4102444800 else None
+        failure = self._read("failure-v1.json") or {}
+        category, reason = failure_details(error) if error is not None else (None, None)
+        record = {
+            "event": event, "mode": mode, "outcome": outcome,
+            "duration_ms": round((self.monotonic() - started) * 1000, 1),
+            "cache_age_before_seconds": cache_age_before,
+            "retrieved_at": iso(entry["fetched_at"]) if entry else None,
+            "cache_age_seconds": round(now - entry["fetched_at"], 1) if entry else None,
+            "current_valid_at": iso(current["timestamp"]) if current else None,
+            "current_age_seconds": round(now - current["timestamp"], 1) if current else None,
+            "retry_at": iso(number(failure.get("retry_at")) or None),
+            "failure_category": category, "reason": reason,
+        }
+        LOG.log(logging.WARNING if error is not None or outcome == "timeout" else logging.INFO,
+                "Activity forecast %s", json.dumps(record, sort_keys=True))
 
     def _backoff(self, now):
         failure = self._read("failure-v1.json") or {}
@@ -246,6 +304,9 @@ class ForecastCache:
         if not self._needs_refresh(result, now) or (self._backoff(now) and not self._needs_sync(result, now)):
             return result
         lock = None
+        mode = "synchronous" if self._needs_sync(result, now) else "background"
+        waiting_since = self.monotonic()
+        contended = False
         try:
             self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
             lock = (self.directory / "refresh.lock").open("a+b")
@@ -258,18 +319,23 @@ class ForecastCache:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     break
                 except BlockingIOError:
+                    contended = True
                     now = self.clock()
                     result = self._result(self._entry(), now)
                     remaining = deadline - self.monotonic()
                     if not self._needs_refresh(result, now) or remaining <= 0:
                         lock.close()
+                        outcome = "peer_refreshed" if not self._needs_refresh(result, now) else "timeout" if mode == "synchronous" else "busy"
+                        self._diagnostic("lock", mode, outcome, waiting_since)
                         return result
                     self.sleep(min(LOCK_POLL, remaining))
-        except OSError:
+        except OSError as error:
             if lock:
                 lock.close()
-            LOG.warning("Activity forecast shared cache unavailable", exc_info=False)
+            self._diagnostic("lock", mode, "unavailable", waiting_since, error=error)
             return result
+        if contended:
+            self._diagnostic("lock", mode, "acquired", waiting_since)
         # A worker may have refreshed between our read and lock acquisition.
         now = self.clock()
         result = self._result(self._entry(), now)
@@ -282,7 +348,11 @@ class ForecastCache:
         self._refresh(lock)
         return self._result(self._entry(), self.clock())
 
-    def _refresh(self, lock):
+    def _refresh(self, lock, mode="synchronous"):
+        started = self.monotonic()
+        before = self._entry()
+        cache_age_before = round(self.clock() - before["fetched_at"], 1) if before else None
+        failure_error = None
         try:
             # Establish shared retry state before touching the network. If the
             # directory is unwritable, do not fetch on every visitor's request.
@@ -304,7 +374,7 @@ class ForecastCache:
                 raise ValueError("Response has no usable current estimate")
             self._write("failure-v1.json", {"failures": 0, "retry_at": 0})
         except (requests.RequestException, OSError, ValueError, TypeError, KeyError) as error:
-            LOG.warning("Activity forecast refresh failed; retaining last validated response", exc_info=False)
+            failure_error = error
             failure = self._read("failure-v1.json") or {}
             count = failure.get("failures", 0)
             count = min(5, max(0, count)) + 1 if isinstance(count, int) else 1
@@ -324,3 +394,5 @@ class ForecastCache:
                 LOG.warning("Activity forecast cache is not writable", exc_info=False)
         finally:
             lock.close()
+            self._diagnostic("refresh", mode, "failure" if failure_error is not None else "success",
+                             started, error=failure_error, cache_age_before=cache_age_before)

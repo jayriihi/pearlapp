@@ -137,3 +137,38 @@ test('initial hourly labels and weekly day/date labels never collide at supporte
   }
  }
 });
+
+test('stationary first native tap dismisses after release without pointer events in all six views',()=>{
+ for(let duration=0;duration<2;duration++)for(let metric=0;metric<3;metric++){
+  const h=harness();h.periods[duration].click();h.metrics[metric].click();
+  const touch={identifier:0},point={datasetIndex:0,index:2},event={target:h.chart.canvas,changedTouches:[touch]};
+  h.listeners.touchstart(event);h.chart.setActiveElements([point]);h.chart.tooltip.setActiveElements([point]);
+  h.advance(3000);assert.equal(h.chart.tooltip.getActiveElements().length,1);assert.equal(h.timers.size,0);
+  // No touchmove, pointerdown or pointerup occurs in this sequence.
+  h.listeners.touchend(event);assert.equal(h.timers.size,1);h.advance(1999);
+  assert.equal(h.chart.tooltip.getActiveElements().length,1);h.advance(1);
+  assert.deepEqual(h.chart.tooltip.getActiveElements(),[]);assert.deepEqual(h.chart.active,[]);
+  assert.equal(h.constructions(),1);
+ }
+});
+test('native and pointer release streams schedule one timer; compatibility mouse events cannot cancel it',()=>{
+ const h=harness(),point={datasetIndex:0,index:2};
+ const pointer={target:h.chart.canvas,pointerType:'touch',pointerId:7};
+ const touch={target:h.chart.canvas,changedTouches:[{identifier:0}]};
+ h.listeners.pointerdown(pointer);h.listeners.touchstart(touch);h.chart.tooltip.setActiveElements([point]);
+ h.listeners.pointerup(pointer);assert.equal(h.timers.size,0);h.listeners.touchend(touch);assert.equal(h.timers.size,1);
+ h.listeners.pointerdown({...pointer,pointerType:'mouse',pointerId:1});h.listeners.pointerup({pointerId:1});
+ h.advance(2000);assert.deepEqual(h.chart.tooltip.getActiveElements(),[]);
+ // A following pointer-only gesture still has its original fallback support.
+ h.listeners.pointerdown(pointer);h.chart.tooltip.setActiveElements([point]);h.listeners.pointerup(pointer);
+ h.advance(2000);assert.deepEqual(h.chart.tooltip.getActiveElements(),[]);
+});
+test('native retouch cancels dismissal, multi-touch waits for the last release, outside touch dismisses immediately',()=>{
+ const h=harness(),point={datasetIndex:0,index:2};
+ const event=ids=>({target:h.chart.canvas,changedTouches:ids.map(identifier=>({identifier}))});
+ h.listeners.touchstart(event([1]));h.chart.tooltip.setActiveElements([point]);h.listeners.touchend(event([1]));h.advance(1500);
+ h.listeners.touchstart(event([2,3]));h.advance(3000);assert.equal(h.chart.tooltip.getActiveElements().length,1);
+ h.listeners.touchend(event([2]));assert.equal(h.timers.size,0);h.listeners.touchcancel(event([3]));assert.equal(h.timers.size,1);
+ h.listeners.touchstart({target:h.ids['forecast-heading'],changedTouches:[{identifier:4}]});
+ assert.equal(h.timers.size,0);assert.deepEqual(h.chart.tooltip.getActiveElements(),[]);
+});
