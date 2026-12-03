@@ -1,0 +1,4 @@
+<script>
+{% include "_home_screen_resume.js" %}
+PearlHomeResume.start(window, document, {{ url_for('winds', hours=1) | tojson }});
+</script>

@@ -35,6 +35,7 @@
 
     function check() {
       scheduled = false;
+      if (win.pearlHomeResumeNavigation?.claimNavigation()) return;
       if (pending || win.pearlRefreshPending || !storageAvailable ||
           doc.visibilityState !== 'visible' || win.navigator.onLine === false) return;
       const time = now(), age = time - config.rendered_at;
