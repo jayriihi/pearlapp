@@ -80,8 +80,12 @@ test('duration changes preserve metric and track only deliberate changes once',(
  assert.equal(h.chart.$metric,'humidity');assert.equal(h.chart.data.datasets[0].data.length,56);
  assert.equal(h.ids['forecast-heading'].textContent,'7-day forecast');
  assert.equal(h.ids['forecast-subtitle'].textContent,'Three-hourly conditions');
- assert.deepEqual(h.events,[['event','forecast_duration_select',{forecast_duration:'7d',metric:'humidity'}]]);
- assert.deepEqual(h.writes,[]);h.periods[0].click();assert.equal(h.chart.$metric,'humidity');assert.equal(h.events.length,2);
+ assert.deepEqual(h.events,[['event','forecast_metric_select',{metric:'humidity',forecast_duration:'48h',navigation_source:'user'}],['event','forecast_duration_select',{forecast_duration:'7d',metric:'humidity'}]]);
+ assert.deepEqual(h.writes,[]);h.periods[0].click();assert.equal(h.chart.$metric,'humidity');assert.equal(h.events.length,3);
+});
+test('reselecting the Activity metric retains tooltip dismissal without another selection event',()=>{
+ const h=harness();h.chart.tooltip.setActiveElements([{datasetIndex:0,index:2}]);
+ h.metrics[0].click();assert.equal(h.chart.tooltip.getActiveElements().length,0);assert.deepEqual(h.events,[]);
 });
 test('every new page defaults to 48 hours even with legacy stored preferences or blocked storage',()=>{
  for(const options of [{preference:'7d'},{preference:'bad'},{storageBlocked:true}]){
@@ -100,7 +104,7 @@ test('unavailable extended data retains 48-hour default without storage or autom
  const empty=Array.from({length:56},(_,i)=>({timestamp:1796169600+i*10800,dew_point:null,humidity:null,temp:null}));
  const h=harness({preference:'7d',extended:empty});assert.equal(h.chart.$duration,'48h');assert.equal(h.periods[1].disabled,true);
  assert.match(h.ids['forecast-status'].textContent,/temporarily unavailable/);h.metrics[1].click();h.periods[1].click();
- assert.equal(h.chart.$metric,'temp');assert.equal(h.chart.$duration,'48h');assert.deepEqual(h.events,[]);assert.deepEqual(h.writes,[]);
+ assert.equal(h.chart.$metric,'temp');assert.equal(h.chart.$duration,'48h');assert.deepEqual(h.events,[['event','forecast_metric_select',{metric:'temp',forecast_duration:'48h',navigation_source:'user'}]]);assert.deepEqual(h.writes,[]);
 });
 test('partial metric data leaves gaps and accurate missing-value messages',()=>{
  const points=[{timestamp:1796169600,dew_point:63.27,temp:null,humidity:80},{timestamp:1796180400,dew_point:null,temp:null,humidity:82}];

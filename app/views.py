@@ -582,6 +582,8 @@ def wind():
 
     return render_template(
         "sesh_wind.html",
+        replay_generated=request.method == "POST",
+        station_key=station_key,
         value_avg=avg_wind_spd,
         value_max=wind_max,
         value_min=wind_min,

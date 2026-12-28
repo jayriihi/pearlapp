@@ -6,9 +6,9 @@
   const compass = degrees => COMPASS[Math.round(normalize(degrees) / 22.5) % 16];
   const whole = degrees => Math.round(normalize(degrees)) % 360;
   const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
-  const track = eventName => {
+  const track = (eventName, navigationSource='user') => {
     try {
-      if (typeof window.gtag === 'function') window.gtag('event', eventName);
+      if (typeof window.gtag === 'function') window.gtag('event', eventName, {navigation_source:navigationSource});
     } catch (_) { /* Analytics must never affect the map. */ }
   };
 
@@ -74,7 +74,7 @@
         this.pageHidden = false;
         // A restored navigation is a new map entry and opens LIVE; ordinary
         // background/foreground does not reset an ongoing Explore session.
-        if (event.persisted) this.enterLive();
+        if (event.persisted) this.enterLive('history_restore');
         else if (wasHidden && this.mode === 'live') this.resumeLive();
       });
       this.render();
@@ -108,11 +108,11 @@
       if (enteringFromLive) track('wind_map_explore_open');
     }
 
-    enterLive() {
+    enterLive(source='user') {
       const returningFromExplore = this.mode === 'explore';
       this.mode = 'live';
       this.resumeLive();
-      if (returningFromExplore) track('wind_map_live_return');
+      if (returningFromExplore) track('wind_map_live_return',source);
     }
 
     resumeLive() {

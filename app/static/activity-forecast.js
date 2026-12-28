@@ -174,7 +174,13 @@
     }
     doc.addEventListener('touchend', releaseNativeTouch, {capture: true, passive: true});
     doc.addEventListener('touchcancel', releaseNativeTouch, {capture: true, passive: true});
-    metricButtons.forEach(button => button.addEventListener('click', () => { metric = button.dataset.metric; render(); }));
+    metricButtons.forEach(button => button.addEventListener('click', () => {
+      const next=button.dataset.metric;
+      const changed=next !== metric;
+      metric=next;render();
+      if(!changed)return;
+      try {win.gtag?.('event','forecast_metric_select',{metric,forecast_duration:duration,navigation_source:'user'});} catch (_) {}
+    }));
     durationButtons.forEach(button => button.addEventListener('click', () => {
       const next = button.dataset.duration;
       if (next === duration || !available[next]) return;

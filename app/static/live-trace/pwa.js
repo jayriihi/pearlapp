@@ -36,7 +36,11 @@
       if (!record || record.page !== page() || win.Date.now() - record.at < GRACE) return false;
       // Live history variants retain their station/period and existing freshness.
       if (/^\/live-trace\/(1|3|8)$/.test(win.location.pathname)) return false;
-      pending = true;win.location.replace(config.start_url);return true;
+      pending = true;
+      try {
+        win.UpwindUsage?.track('pwa_navigation',{destination:'wind',navigation_source:'pwa_resume'});
+      } catch (_) { /* Analytics cannot affect installed navigation. */ }
+      win.location.replace(config.start_url);return true;
     }
     function schedule() {
       if (scheduled || pending) return;

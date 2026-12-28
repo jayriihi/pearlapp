@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 
-{% block title %}Wind session{% endblock %}
+{% block title %}Replay session · {{ station_label }} · Live Winds{% endblock %}
 
 {% block content %}
+{% if replay_generated %}<script id="replay-generated" type="application/json">{{ {'station': station_key} | tojson }}</script>{% endif %}
 <style>
   .page-wrap {
     max-width: var(--page-max, 1100px);

@@ -10,7 +10,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b2738">
-  <title>Wind Direction History · {{ station_label }} · Live Winds</title>
+  <title>{{ history_hours }}h Direction History · {{ station_label }} · Live Winds</title>
   <link rel="icon" href="{{ url_for('static', filename='icons/favicon.ico') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-logo-180x180_v3.png') }}">
   {% include '_analytics.html' %}
@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/direction-history.css') }}?v=4">
   <script id="direction-config" type="application/json">{{ config | tojson }}</script>
   <script src="{{ url_for('static', filename='live-trace/refresh.js') }}?v=7" defer></script>
-  <script src="{{ url_for('static', filename='live-trace/direction-history.js') }}?v=2" defer></script>
+  <script src="{{ url_for('static', filename='live-trace/direction-history.js') }}?v=3" defer></script>
 </head>
 <body class="live-trace direction-history">
   <div id="lt-pull-indicator" class="lt-pull-indicator" role="status" hidden>{{ icon('refresh') }}<span class="lt-sr-only">Pull to refresh</span></div>
@@ -48,7 +48,7 @@
           <div><dt id="dh-shift-label">{{ history_hours }}h net shift</dt><dd id="dh-shift">—</dd></div>
         </dl>
       </section>
-      <details class="lt-information" id="dh-understanding"><summary>Understanding the chart</summary>
+      <details class="lt-information" id="dh-understanding" data-analytics-section="direction_chart"><summary>Understanding the chart</summary>
         <p>The chart shows how the wind direction has changed over the selected period, with the most recent reading at the top.</p>
         <p>The centre line represents the average wind direction. Movement to the left indicates an anticlockwise shift, while movement to the right indicates a clockwise shift.</p>
         <p>A nearly vertical trace indicates steady wind direction. Larger side-to-side movements indicate greater directional variation.</p>

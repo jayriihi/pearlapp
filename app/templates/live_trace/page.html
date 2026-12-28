@@ -14,7 +14,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b2738">
   {% if not prototype_pwa %}<meta name="apple-mobile-web-app-title" content="Live Winds">{% endif %}
-  <title>{{ stations[station] }} · Live Winds · Upwind Sports</title>
+  <title>{{ stations[station] }} · {{ hours }}h Wind · Live Winds · Upwind Sports</title>
   <link rel="icon" href="{{ url_for('static', filename='icons/favicon.ico') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-logo-180x180_v3.png') }}">
   {% include '_analytics.html' %}
@@ -24,7 +24,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
   <script src="{{ url_for('static', filename='pearl-dashboard.js') }}" defer></script>
   <script src="{{ url_for('static', filename='live-trace/refresh.js') }}?v=7" defer></script>
-  <script src="{{ url_for('static', filename='live-trace/live-trace.js') }}?v=10" defer></script>
+  <script src="{{ url_for('static', filename='live-trace/live-trace.js') }}?v=11" defer></script>
 </head>
 <body class="live-trace">
   <div id="lt-pull-indicator" class="lt-pull-indicator" role="status" hidden>{{ icon('refresh') }}<span class="lt-sr-only">Pull to refresh</span></div>
@@ -56,15 +56,15 @@
       <div class="lt-trend" id="lt-trend"><span class="lt-trend-icon" aria-hidden="true">{{ icon('trend') }}</span><strong id="lt-trend-value">—</strong><span>Last 15 min vs previous 15</span></div>
       <nav class="lt-periods" aria-label="Wind history period">{% for h in [1, 3, 8] %}<a href="{{ url_for('live_trace.page', hours=h, station=station, forecast_resolution=config.resolution) }}" {{ 'aria-current=page' if h == hours }}>{{ h }} h</a>{% endfor %}</nav>
       <section class="lt-history" aria-label="Wind and gust history">
-        <div class="lt-legend"><span><i class="lt-swatch lt-speed-swatch"></i>Wind · kt</span><span class="lt-gust-key"><i class="lt-swatch"></i>Gust</span><span class="lt-forecast-key"><i class="lt-swatch"></i><a href="https://www.windguru.cz/942722" target="_blank" rel="noopener noreferrer" aria-label="Windguru Forecast (opens external site)">Windguru Forecast {{ icon('external') }}</a></span></div>
+        <div class="lt-legend"><span><i class="lt-swatch lt-speed-swatch"></i>Wind · kt</span><span class="lt-gust-key"><i class="lt-swatch"></i>Gust</span><span class="lt-forecast-key"><i class="lt-swatch"></i><a href="https://www.windguru.cz/942722" id="windguru-forecast-link" target="_blank" rel="noopener noreferrer" aria-label="Windguru Forecast (opens external site)">Windguru Forecast {{ icon('external') }}</a></span></div>
         <p class="lt-simulation" id="lt-forecast-status">{% if config.forecast and config.forecast.simulated %}Simulated forecast · not Windguru data{% elif config.forecast %}WG Mix{% if config.forecast.stale %} · outdated update{% endif %}{% elif config.forecast_status == 'unsupported_station' %}WG Mix is available for Pearl Island only{% elif config.forecast_status == 'expired' %}Forecast outdated · live history remains available{% else %}Forecast unavailable · live history remains available{% endif %}</p>
         <div class="lt-summary"><span>{{ hours }}h mean <strong id="lt-period-mean">{{ value(obs.mean) }} kt</strong></span><span>Peak gust <strong id="lt-period-peak">{{ value(obs.peak) }} kt</strong></span></div>
         <div class="lt-chart-wrap"><canvas id="lt-chart" tabindex="0" role="img" aria-label="Wind history and optional forecast estimates. Arrows show wind travel direction. Tap the plot to inspect; use left and right arrow keys to move through time. Escape dismisses the reading."></canvas><p id="lt-chart-fallback" class="lt-chart-fallback" hidden>Chart could not load. Latest readings and navigation remain available.</p><output id="lt-inspection" class="lt-inspection" aria-live="polite" hidden></output><a id="lt-direction-history-link" class="lt-direction-strip" href="{{ url_for('live_trace.direction_history', station=station, return_hours=hours, forecast_resolution=config.resolution) }}" aria-label="Open Wind Direction History for {{ stations[station] }}"><span><span>Direction</span> <span class="lt-history-link">History {{ icon('chevron') }}</span></span></a></div>
-        <p class="lt-wg-powered" id="lt-wg-powered" {{ 'hidden' if not config.forecast or config.forecast.simulated }}><a href="https://www.windguru.cz/942722" target="_blank" rel="noopener noreferrer">Powered by Windguru</a></p>
+        <p class="lt-wg-powered" id="lt-wg-powered" {{ 'hidden' if not config.forecast or config.forecast.simulated }}><a href="https://www.windguru.cz/942722" id="windguru-attribution-link" target="_blank" rel="noopener noreferrer">Powered by Windguru</a></p>
         <noscript><p>Enable JavaScript for chart inspection and independent tide retrieval.</p></noscript>
       </section>
       <section class="lt-tide" aria-label="Next tide"><span id="lt-tide-state">Next tide</span><strong id="lt-tide-time">Loading…</strong><a href="{{ url_for('live_trace.tides_page', hours=hours, station=station, forecast_resolution=config.resolution) }}">Tides {{ icon('chevron') }}</a></section>
-      <details class="lt-information" id="lt-understanding"><summary>Understanding the chart</summary>
+      <details class="lt-information" id="lt-understanding" data-analytics-section="wind_chart"><summary>Understanding the chart</summary>
         <h3>Wind readings</h3>
         {% if station == 'pearl' %}<p>Pearl reports every five minutes. Wind speed is averaged over two minutes, while the gust is the strongest three-second average recorded during the five-minute reporting period.</p>
         {% elif config.modeled %}<p>These are modelled wind estimates for Crescent, rather than measurements from a weather station. The source measurement windows have not been verified.</p>

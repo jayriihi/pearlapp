@@ -64,6 +64,30 @@ test('app-specific cookie names avoid cross-port preference leakage',()=>{
   analytics.save(pearl.win,pearl.doc,pearl.config,true);assert.equal(analytics.excluded(golf.win,golf.doc,golf.config),false);
   golf.boot();assert.equal(golf.scripts.length,1);
 });
+
+test('cookie-only changes block the next custom event without any lifecycle notification',()=>{
+  const h=harness({blocked:true});h.boot();h.cookies.set(h.config.cookie,'1');
+  assert.equal(h.win.gtag('event','must_not_send'),false);
+  assert.equal(h.win.dataLayer.length,2);assert.equal(h.win[analytics.DISABLE],true);
+  h.cookies.delete(h.config.cookie);h.doc.hidden=false;h.documentListeners.visibilitychange();
+  assert.equal(h.scripts.length,1);assert.equal(h.win.gtag('event','new_explicit_action'),true);
+  assert.equal(h.win.dataLayer.length,3);
+});
+
+test('visible resume synchronizes exclusion before automatic Google listeners and never reinitializes',()=>{
+  const h=harness({blocked:true});h.boot();h.cookies.set(h.config.cookie,'1');
+  h.doc.hidden=false;h.documentListeners.visibilitychange();assert.equal(h.win[analytics.DISABLE],true);
+  h.documentListeners.visibilitychange();assert.equal(h.scripts.length,1);assert.equal(h.win.dataLayer.length,2);
+});
+
+test('history navigation emits once per actual departure/restore, never on focus or duplicate pageshow',()=>{
+  const h=harness();h.boot();h.listeners.pageshow({persisted:true});h.listeners.focus();
+  assert.equal(h.win.dataLayer.length,2);
+  h.listeners.pagehide();h.listeners.pageshow({persisted:true});h.listeners.pageshow({persisted:true});
+  assert.equal(h.win.dataLayer.length,3);assert.deepEqual(Array.from(h.win.dataLayer[2]),['event','history_navigation',{navigation_source:'history_restore'}]);
+  assert.equal(h.scripts.length,1);h.cookies.set(h.config.cookie,'1');h.listeners.pagehide();h.listeners.pageshow({persisted:true});assert.equal(h.win.dataLayer.length,3);
+});
+
 test('five deliberate heading taps open same-origin preferences with the exact return location',()=>{
   const h=harness();h.boot();const previous=Date.now;let now=10000;Date.now=()=>now;
   try {

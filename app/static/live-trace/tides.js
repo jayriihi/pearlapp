@@ -138,15 +138,17 @@
   }
   for (const plot of plots) {
     let pointer = null;
-    function inspect(stamp) {
+    function inspect(stamp,method) {
       clearTimeout(timer);
       active = plot;
       selected = Math.min(end - 60, Math.max(start, Math.round(stamp / 60) * 60));
       draw();
+      window.UpwindUsage?.track(plot === plots[0] ? 'tide_height_inspect' : 'tidal_flow_inspect',
+        {input_method:method},plot === plots[0] ? 'tide-height-inspect' : 'tidal-flow-inspect');
     }
     function move(event) {
       const rect = plot.getBoundingClientRect();
-      inspect(start + (end - start) * (event.clientX - rect.left) / rect.width);
+      inspect(start + (end - start) * (event.clientX - rect.left) / rect.width,'pointer');
     }
     plot.onpointerdown = event => {
       if (!event.isPrimary || event.button !== 0) return;
@@ -162,7 +164,7 @@
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault();
       const base = selected ?? data.now ?? start;
-      inspect({Home:start, End:end, ArrowLeft:base-900, ArrowRight:base+900}[event.key]);
+      inspect({Home:start, End:end, ArrowLeft:base-900, ArrowRight:base+900}[event.key],'keyboard');
       finish();
     };
   }
