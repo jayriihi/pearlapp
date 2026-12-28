@@ -102,11 +102,12 @@
       if(model.mean===null) {c.fillStyle='#abc2cf';c.font='13px Arial';c.textAlign='center';c.fillText('No reliable mean to plot', (left+right)/2,(top+bottom)/2);}
     }
     function dismiss() {win.clearTimeout(timer);selected=null;tip.hidden=true;draw();}
-    function inspect(t) {
+    function inspect(t,method) {
       if(!model.points.length)return;
       selected=model.points.reduce((a,b)=>Math.abs(a.timestamp-t)<=Math.abs(b.timestamp-t)?a:b);
       tip.textContent=`${fullTime(selected.timestamp)}\nFrom ${bearing(selected.direction)}\n${model.mean===null?'Deviation unavailable':`${Math.abs(delta(selected.direction,model.mean)).toFixed(0)}° ${delta(selected.direction,model.mean)<0?'anticlockwise':'clockwise'} of mean`}`;
       tip.hidden=false;tip.style.top=Math.max(32,Math.min(canvas.clientHeight-tip.offsetHeight-8,geometry.y(selected.timestamp)+14))+'px';tip.style.left='54px';draw();
+      if(method)win.UpwindUsage?.track('direction_history_chart_inspect',{input_method:method},'direction-inspect');
     }
     function status() {
       const o=config.observation,stale=finite(o.observed_at) && (config.server_time+(Date.now()-loaded)/1000-o.observed_at>=360);
@@ -134,11 +135,11 @@
     render();new win.ResizeObserver(draw).observe(canvas);
     let down=null;
     canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};if(e.pointerType==='mouse')inspectY(e);win.clearTimeout(timer);});
-    function inspectY(e) {const r=canvas.getBoundingClientRect();inspect(model.end-Math.max(0,Math.min(1,(e.clientY-r.top-geometry.top)/(geometry.bottom-geometry.top)))*config.hours*3600);}
+    function inspectY(e) {const r=canvas.getBoundingClientRect();inspect(model.end-Math.max(0,Math.min(1,(e.clientY-r.top-geometry.top)/(geometry.bottom-geometry.top)))*config.hours*3600,'pointer');}
     canvas.addEventListener('pointermove',e=>{if(down)inspectY(e);});
     win.addEventListener('pointerup',e=>{if(!down)return;if(Math.hypot(e.clientX-down.x,e.clientY-down.y)<10 || e.pointerType==='mouse')inspectY(e);down=null;timer=win.setTimeout(dismiss,2000);});
     canvas.addEventListener('pointercancel',()=>{down=null;timer=win.setTimeout(dismiss,2000);});
-    canvas.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss();if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const i=selected?model.points.indexOf(selected):model.points.length-1;const p=model.points[Math.max(0,Math.min(model.points.length-1,i+(e.key==='ArrowUp'?1:-1)))];if(p)inspect(p.timestamp);win.clearTimeout(timer);timer=win.setTimeout(dismiss,2000);}});
+    canvas.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss();if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const i=selected?model.points.indexOf(selected):model.points.length-1;const p=model.points[Math.max(0,Math.min(model.points.length-1,i+(e.key==='ArrowUp'?1:-1)))];if(p)inspect(p.timestamp,'keyboard');win.clearTimeout(timer);timer=win.setTimeout(dismiss,2000);}});
     const feedback=el('lt-refresh-feedback'),indicator=el('lt-pull-indicator');let feedbackTimer;
     const controller=win.LiveTraceRefresh.createController(win,doc,{
       station:config.station,url:config.refresh_url,observationMs:()=>finite(config.observation.observed_at)?config.observation.observed_at*1000:null,

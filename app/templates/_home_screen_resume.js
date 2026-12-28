@@ -1,4 +1,4 @@
-/* Installed Live Winds navigation only; no polling, data refresh or analytics. */
+/* Installed Live Winds navigation; one analytics signal per actual automatic return. */
 (function (root) {
   'use strict';
   const NAVIGATION_GRACE_MS = 120 * 1000;
@@ -53,6 +53,9 @@
       write(null);
       if (record.page !== page() || win.Date.now() - record.backgroundedAt < NAVIGATION_GRACE_MS || isExempt(win.location.pathname)) return false;
       pending = true;
+      try {
+        win.gtag?.('event','pwa_navigation',{destination:'wind',navigation_source:'pwa_resume'});
+      } catch (_) { /* Analytics must never change the return behaviour. */ }
       win.location.replace(destination);
       return true;
     }

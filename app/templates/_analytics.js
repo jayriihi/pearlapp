@@ -3,7 +3,6 @@
   'use strict';
   const MEASUREMENT_ID = 'G-BTFXTC61KN';
   const DISABLE = 'ga-disable-' + MEASUREMENT_ID;
-
   function excluded(win, doc, config) {
     let local = false, cookie = false;
     try { local = win.localStorage.getItem(config.key) === '1'; } catch (_) {}
@@ -31,13 +30,20 @@
 
   function boot(win, doc, config) {
     if (win.upwindAnalyticsController) return win.upwindAnalyticsController;
-    let initialized = false;
+    let initialized = false, departed = false;
     win.dataLayer = win.dataLayer || [];
     win.gtag = function () {
-      if (!win[DISABLE]) win.dataLayer.push(arguments);
+      // A cookie-only exclusion can change while this document is suspended.
+      // Recheck before every command, even without focus/storage events.
+      if (win.location.pathname === config.url || excluded(win, doc, config)) win[DISABLE] = true;
+      if (win[DISABLE]) return false;
+      win.dataLayer.push(arguments);
+      return true;
     };
-    function synchronize() {
+    function synchronize(event) {
       win[DISABLE] = win.location.pathname === config.url || excluded(win, doc, config);
+      if (!win[DISABLE] && initialized && event?.persisted && departed)
+        win.gtag('event','history_navigation',{navigation_source:'history_restore'});
       if (win[DISABLE] || initialized) return;
       initialized = true;
       win.gtag('js', new Date());
@@ -48,9 +54,13 @@
       doc.head.appendChild(script);
     }
     // Registered before Google's listeners, including for restored documents.
-    win.addEventListener('pageshow', synchronize);
+    win.addEventListener('pageshow', event => {synchronize(event);departed=false;});
+    win.addEventListener('pagehide', () => {departed=true;});
     win.addEventListener('focus', synchronize);
     win.addEventListener('storage', synchronize);
+    doc.addEventListener('visibilitychange', () => {
+      if (!doc.hidden) synchronize();
+    });
     function openPreferences() {
       const target = new URL(config.url, win.location.href);
       target.searchParams.set('return_to', win.location.pathname + win.location.search + win.location.hash);
@@ -97,6 +107,7 @@
     win.addEventListener('pageshow', render);
     win.addEventListener('focus', render);
     win.addEventListener('storage', render);
+    doc.addEventListener('visibilitychange', () => { if (!doc.hidden) render(); });
     render();
   }
   const api = {boot, preferences, excluded, save, MEASUREMENT_ID, DISABLE};

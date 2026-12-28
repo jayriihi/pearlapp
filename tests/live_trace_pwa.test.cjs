@@ -34,6 +34,13 @@ test('short absence and active viewing preserve the preferences page',() => {
   const h = harness();h.advance(500000);h.win.emit('focus');h.flush();assert.deepEqual(h.navigations,[]);
   h.hidden();h.advance(119999);h.visible();h.flush();assert.deepEqual(h.navigations,[]);
 });
+test('automatic redesigned home returns record one reason without affecting navigation',()=>{
+  const h=harness({path:'/live-trace/map'}),events=[];
+  h.win.UpwindUsage={track:(...a)=>events.push(a)};
+  h.hidden();h.advance(120000);h.visible();h.win.emit('focus');h.win.emit('pageshow');h.flush();
+  assert.deepEqual(events,[['pwa_navigation',{destination:'wind',navigation_source:'pwa_resume'}]]);
+  assert.deepEqual(h.navigations,['/live-trace/1']);
+});
 test('Live Trace period/station URLs remain on Live Trace after long absence',() => {
   for (const hours of [1,3,8]) {
     const h = harness({path:'/live-trace/' + hours});h.hidden();h.advance(500000);h.visible();h.flush();

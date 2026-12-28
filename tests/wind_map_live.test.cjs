@@ -57,7 +57,7 @@ function harness(gtag) {
   };
   vm.runInNewContext(source, context);
   const controller = new window.PearlWindController({ pollSeconds: 60, staleSeconds: 360 });
-  return { controller, elements };
+  return { controller, elements, window };
 }
 
 test('LIVE and EXPLORE transitions emit only the two intended GA4 events', () => {
@@ -67,10 +67,17 @@ test('LIVE and EXPLORE transitions emit only the two intended GA4 events', () =>
   h.controller.enterExplore();
   h.controller.enterLive();
   h.controller.enterLive();
-  assert.deepEqual(calls, [
-    ['event', 'wind_map_explore_open'],
-    ['event', 'wind_map_live_return'],
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    ['event', 'wind_map_explore_open', {navigation_source:'user'}],
+    ['event', 'wind_map_live_return', {navigation_source:'user'}],
   ]);
+});
+
+test('history restoration is distinguishable from a deliberate Live button press',()=>{
+  const calls=[],h=harness((...args)=>calls.push(args));
+  h.controller.enterExplore();h.window.emit('pageshow',{persisted:true});h.window.emit('pageshow',{persisted:true});
+  assert.equal(calls.length,2);assert.equal(calls[1][1],'wind_map_live_return');
+  assert.equal(calls[1][2].navigation_source,'history_restore');
 });
 
 test('missing or failing analytics cannot break wind-map mode changes', () => {

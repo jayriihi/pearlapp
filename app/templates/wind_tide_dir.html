@@ -1,5 +1,6 @@
 {% set wind_endpoint = 'original_winds' if request.endpoint == 'original_winds' else 'winds' %}
 {% extends "base.html" %}
+{% block title %}{{ station_label }} · {{ hours }}h Wind · Original Dashboard · Live Winds{% endblock %}
 {% block content %}
 {% set H = hours|default(1)|int %}
 {% set is_modeled = is_modeled|default(false) %}

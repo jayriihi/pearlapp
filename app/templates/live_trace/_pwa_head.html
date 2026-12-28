@@ -10,4 +10,4 @@
 <script src="{{ url_for('static', filename='install/install.js') }}" defer></script>
 {% endif %}
 <script id="lt-pwa-config" type="application/json">{{ {'start_url': trace_history or url_for('live_trace.page', hours=1), 'scope': trace_pwa_scope} | tojson }}</script>
-<script src="{{ url_for('static', filename='live-trace/pwa.js') }}?v=2" defer></script>
+<script src="{{ url_for('static', filename='live-trace/pwa.js') }}?v=3" defer></script>

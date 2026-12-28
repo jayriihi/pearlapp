@@ -300,7 +300,7 @@
         finite(value) && value > 0 ? 'm22 7-8.5 8.5-5-5L2 17M16 7h6v6' :
         finite(value) && value < 0 ? 'm22 17-8.5-8.5-5 5L2 7M16 17h6v-6' : 'M5 12h14');
     }
-    const track = (name, extra={}) => {try {win.gtag?.('event',name,{station:config.station,history_hours:config.hours,...extra});} catch (_) {}};
+    const track = (name, extra={}) => {try {win.gtag?.('event',name,{station:config.station,history_hours:config.hours,navigation_source:'user',...extra});} catch (_) {}};
     let clock = {server:config.server_time,perf:win.performance.now(),wall:win.Date.now()};
     const serverNow = () => clock.server + Math.max(0,win.performance.now()-clock.perf,win.Date.now()-clock.wall) / 1000;
     let chart = null, selected = null, freshnessTimer = null;
@@ -539,7 +539,10 @@
       track('live_trace_station_select',{selected_station:event.target.value});
       const url = new URL(win.location.href);url.searchParams.set('station',event.target.value);win.location.assign(url.href);
     });
-    doc.querySelectorAll('.lt-periods a').forEach(link => link.addEventListener('click',() => track('live_trace_period_select',{selected_hours:Number(link.textContent.trim().split(' ')[0])})));
+    doc.querySelectorAll('.lt-periods a').forEach(link => link.addEventListener('click',() => {
+      const selected=Number(link.textContent.trim().split(' ')[0]);
+      track('live_trace_period_select',{selected_hours:selected,selection_type:selected === config.hours ? 'reselect' : 'change'});
+    }));
     const more = byId('lt-more');
     byId('lt-more-open').addEventListener('click',() => more.showModal());
     byId('lt-more-close').addEventListener('click',() => more.close());

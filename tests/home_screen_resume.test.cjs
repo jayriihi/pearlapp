@@ -29,6 +29,14 @@ test('constant is exactly two minutes; iOS and display-mode standalone only',()=
 test('fresh foreground launch does not create absence state or navigate',()=>{
  const h=harness();h.start();h.emit('pageshow');h.emit('focus');h.flush();assert.deepEqual(h.navigations,[]);assert.equal(h.values.size,0);
 });
+test('automatic returns identify their source once; failed analytics cannot block navigation',()=>{
+ const h=harness(),calls=[];h.win.gtag=(...args)=>calls.push(args);
+ h.start();h.hide();h.advance(120000);h.resume();h.resume();
+ assert.deepEqual(calls,[['event','pwa_navigation',{destination:'wind',navigation_source:'pwa_resume'}]]);
+ assert.deepEqual(h.navigations,['/winds/1']);
+ const failed=harness();failed.win.gtag=()=>{throw Error('blocked');};
+ failed.start();failed.hide();failed.advance(120000);failed.resume();assert.deepEqual(failed.navigations,['/winds/1']);
+});
 test('119999ms preserves secondary page; 120000ms and longer navigate once',()=>{
  for(const delay of [119999,120000,3600000]){const h=harness();h.start();h.hide();h.advance(delay);h.resume();h.resume();assert.deepEqual(h.navigations,delay<120000?[]:['/winds/1']);assert.equal(h.values.has(nav.KEY),false);}
 });

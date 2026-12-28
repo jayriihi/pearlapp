@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0b2033">
   {% if not trace_return %}<meta name="apple-mobile-web-app-title" content="Live Winds">{% endif %}
   <title>Bermuda live wind map · {{ 'Live Winds' if trace_return else 'Pearl' }}</title>
-  {% if not trace_return %}{% include "_home_screen_resume.html" %}{% endif %}
   {% include "_analytics.html" %}
+  {% if not trace_return %}{% include "_home_screen_resume.html" %}{% endif %}
   {% with install_ui=false %}
     {% if trace_return %}{% include "live_trace/_pwa_head.html" %}{% else %}{% include "_install_head.html" %}{% endif %}
   {% endwith %}
@@ -67,7 +67,7 @@
   <script id="map-config" type="application/json">{{ {'station': station, 'dataUrl': url_for('static', filename='wind-map/data/'), 'observationUrl': url_for('wind_map.observation'), 'pollSeconds': poll_seconds, 'staleSeconds': stale_seconds} | tojson }}</script>
   <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
   <script src="{{ url_for('static', filename='wind-map/wind.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='wind-map/live.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='wind-map/live.js') }}?v=2" defer></script>
   <script src="{{ url_for('static', filename='wind-map/map.js') }}?v=3" defer></script>
 </body>
 </html>

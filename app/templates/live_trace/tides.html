@@ -11,14 +11,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#092131">
-  <title>Bermuda Tides · Live Winds · Upwind Sports</title>
+  <title>Bermuda Tides · {{ day.strftime('%d %b %Y') }} · Live Winds</title>
   <link rel="icon" href="{{ url_for('static', filename='icons/favicon.ico') }}">
   {% include '_analytics.html' %}
   {% if prototype_pwa %}{% include 'live_trace/_pwa_head.html' %}{% else %}{% include '_install_head.html' %}{% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/live-trace.css') }}?v=11">
   <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/tides.css') }}?v=3">
   <script id="tides-data" type="application/json">{{ chart | tojson }}</script>
-  <script src="{{ url_for('static', filename='live-trace/tides.js') }}?v=2" defer></script>
+  <script src="{{ url_for('static', filename='live-trace/tides.js') }}?v=3" defer></script>
   <script src="{{ url_for('static', filename='live-trace/tides-calendar.js') }}" defer></script>
 </head>
 <body class="live-trace tides">
@@ -102,7 +102,7 @@
       {% else %}
       <p class="lt-status" role="status">Tide predictions are unavailable for this date. Try refreshing or selecting another day.</p>
       {% endif %}
-      <details class="lt-information">
+      <details class="lt-information" data-analytics-section="tides">
         <summary>Understanding tides</summary>
         <h3>Tide height</h3>
         <p>The turquoise line shows the predicted rise and fall of the tide throughout the day. Heights are expressed in feet relative to Mean Lower Low Water (MLLW), a standard reference level for tides.</p>
