@@ -130,123 +130,23 @@ def get_wind_speed_data(sesh):
     return avg_wind_spd, wind_max, wind_min, avg_wind_dir
 
 
-def format_date_time(datetimelocal_str, duration_str):
-    """
-    Convert a HTML datetime-local string + duration into:
-    start/end strings in BDA time plus some display helpers.
-    """
-    sesh_start_datetime_naive = datetime.strptime(datetimelocal_str, "%Y-%m-%dT%H:%M")
-    sesh_start_datetime = bda_tz.localize(sesh_start_datetime_naive)
-
-    sesh_start_date_str = sesh_start_datetime.strftime("%d %b")
-    sesh_start_time_str = sesh_start_datetime.strftime("%-I:%M %p")
-
-    duration_split = duration_str.split(":")
-    h = int(duration_split[0])
-    m = int(duration_split[1])
-
-    sesh_duration = timedelta(hours=h, minutes=m)
-    sesh_end_time_bda = sesh_start_datetime + sesh_duration
-
-    string_start_time = sesh_start_datetime.strftime("%Y-%m-%d %H:%M")
-    string_end_time = sesh_end_time_bda.strftime("%Y-%m-%d %H:%M")
-
-    return string_start_time, string_end_time, h, m, sesh_start_date_str, sesh_start_time_str
-
-
-def fetch_pred_cres_data(string_start_time=None, string_end_time=None, sheet_name=None, num_rows=NUM_ROWS):
-    """
-    Fetch summary stats + wind speed series for a time window from the
-    configured sheet. If sheet_name is given, it overrides the default station.
-    """
-    if sheet_name is None:
-        sheet_name = get_station_sheet(DEFAULT_STATION_KEY)
-
-    if string_start_time is None or string_end_time is None:
-        now_utc = datetime.now(pytz.utc)
-        now_bda = now_utc.astimezone(bda_tz)
-        one_hour_ago_bda = now_bda - timedelta(hours=1)
-        string_start_time = one_hour_ago_bda.strftime("%Y-%m-%d %H:%M")
-        string_end_time = now_bda.strftime("%Y-%m-%d %H:%M")
-
-    try:
-        df = fetch_sheet_csv(sheet_name, num_rows=num_rows)
-    except Exception as e:
-        log(f"Error fetching {sheet_name} data: {e}")
-        return None, None, None, None, [], []
-
-    df["Date/Time"] = pd.to_datetime(df["Date/Time"], errors="coerce")
-    df = df.dropna(subset=["Date/Time"]).set_index("Date/Time").sort_index()
-
-    start_time_dt = pd.to_datetime(string_start_time)
-    end_time_dt = pd.to_datetime(string_end_time)
-
-    sesh = df[
-        (df.index >= start_time_dt - pd.Timedelta(minutes=5))
-        & (df.index <= end_time_dt + pd.Timedelta(minutes=5))
-    ].copy()
-
-    if sesh.empty:
-        log(f"No data available for {sheet_name} in {string_start_time} → {string_end_time}")
-        return None, None, None, None, [], []
-
-    avg_wind_spd, wind_max, wind_min, avg_wind_dir = get_wind_speed_data(sesh)
-    labels = [t.strftime("%H:%M") for t in sesh.index]
-    series = sesh["wind_spd"].tolist()
-    return avg_wind_spd, wind_max, wind_min, avg_wind_dir, labels, series
-
-
 def get_sesh_wind(datetimelocal_str, duration_str, station_key=None):
-    """
-    Main API used by the session card.
-    """
-    (
-        string_start_time,
-        string_end_time,
-        h,
-        m,
-        sesh_start_date_str,
-        sesh_start_time_str,
-    ) = format_date_time(datetimelocal_str, duration_str)
+    """Compatibility tuple for historical callers, using Replay's exact window."""
+    from app.live_trace import replay
 
-    sheet_name = get_station_sheet(station_key)
-    avg_wind_spd, wind_max, wind_min, avg_wind_dir, labels, series = fetch_pred_cres_data(
-        string_start_time,
-        string_end_time,
-        sheet_name=sheet_name,
-        num_rows=SESSION_NUM_ROWS,
-    )
-
-    if any(x is None for x in [avg_wind_spd, wind_max, wind_min, avg_wind_dir]) or not series:
-        return (
-            string_start_time,
-            string_end_time,
-            h,
-            m,
-            sesh_start_date_str,
-            sesh_start_time_str,
-            None,
-            None,
-            None,
-            None,
-            [],
-            [],
-        )
-
-    return (
-        string_start_time,
-        string_end_time,
-        h,
-        m,
-        sesh_start_date_str,
-        sesh_start_time_str,
-        avg_wind_spd,
-        wind_max,
-        wind_min,
-        avg_wind_dir,
-        labels,
-        series,
-    )
+    start, minutes = replay.parse(datetimelocal_str, duration_str)
+    end = start + minutes * 60
+    begin, finish = replay.local(start), replay.local(end)
+    header = (begin.strftime("%Y-%m-%d %H:%M"), finish.strftime("%Y-%m-%d %H:%M"),
+              *divmod(minutes, 60), begin.strftime("%d %b"), begin.strftime("%-I:%M %p"))
+    result = replay.summarize(replay.history(station_key, end), start, end)
+    if not result:
+        return (*header, None, None, None, None, [], [])
+    points = result["points"]
+    return (*header, result["mean"], result["peak"]["gust"] if result["peak"] else None,
+            result["low"]["speed"], result["direction"],
+            [replay.local(p["timestamp"]).strftime("%H:%M") for p in points],
+            [p["speed"] for p in points])
 
 
 def get_timezone_now():
@@ -381,6 +281,10 @@ def fetch_sheet_csv(sheet_name, num_rows=NUM_ROWS):
                 skiprows=1 if source == "gviz" else 3,
                 names=["Date/Time", "wind_spd", "wind_max", "wind_dir"],
             )
+            if df.empty and num_rows == SESSION_NUM_ROWS:
+                # A header-only historical tab is a valid empty response.
+                best_df = df
+                continue
             latest_ts = pd.to_datetime(df["Date/Time"], errors="coerce").max()
             # Normalize latest_ts to BDA tz so timedelta math is safe
             if latest_ts is not None and latest_ts.tzinfo is None:

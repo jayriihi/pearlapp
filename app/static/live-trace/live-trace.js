@@ -569,5 +569,5 @@
   }
   const api = {normalize,compass,bearing,time,travelBearing,drawDirectionArrow,drawObservationMarkers,boundCurveControls,inspectionLines,dismissalTimer,inspectionPosition,interpolate,inspect,bounds,yMaximum,ticks,directionPositions,datasets,chartOptions,validSnapshot,usableForecast,forecastStatus,forecastExplanation,mount};
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else {root.LiveTrace = api;root.LiveTracePage = mount(root,root.document);}
+  else {root.LiveTrace = api;if (root.document.getElementById("live-trace-config")) root.LiveTracePage = mount(root,root.document);}
 })(typeof window === 'undefined' ? globalThis : window);

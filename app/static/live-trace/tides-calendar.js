@@ -3,8 +3,9 @@
   const dialog = form.querySelector('dialog');
   const days = dialog.querySelector('.calendar-days');
   const [previous, next] = dialog.querySelectorAll('.calendar-header button');
-  const selected = form.querySelector('time').dateTime;
+  let selected = form.querySelector('time').dateTime;
   const {today, latest} = form.dataset;
+  let earliest = form.dataset.earliest;
   const bermuda = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Atlantic/Bermuda', year: 'numeric', month: '2-digit', day: '2-digit'
   });
@@ -17,20 +18,20 @@
 
   // Use UTC for calendar arithmetic only. Each cell represents a Bermuda civil date.
   const iso = date => date.toISOString().slice(0, 10);
-  const available = date => date >= today && date <= latest;
+  const available = date => date >= (earliest || today) && date <= latest;
   let month;
 
   function renderMonth() {
     const first = iso(month);
     const nextMonth = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1));
-    previous.disabled = first <= today;
+    previous.disabled = first <= (earliest || today);
     next.disabled = iso(nextMonth) > latest;
     dialog.querySelector('#calendar-month').textContent = monthName.format(month);
     days.replaceChildren();
     for (let date = new Date(month); date < nextMonth; date.setUTCDate(date.getUTCDate() + 1)) {
       const value = iso(date);
       const button = document.createElement('button');
-      button.type = 'submit';
+      button.type = earliest ? 'button' : 'submit';
       button.name = 'date';
       button.value = value;
       button.textContent = date.getUTCDate();
@@ -62,15 +63,27 @@
   }
 
   form.querySelector('.calendar').onclick = () => {
-    if (!checkDay()) return;
+    if (earliest) {
+      earliest = form.dataset.earliest;
+      selected = form.querySelector('time').dateTime;
+    }
+    else if (!checkDay()) return;
     month = new Date(selected.slice(0, 7) + '-01');
     renderMonth();
     dialog.showModal();
-    days.querySelector('[aria-pressed="true"]').focus();
+    (days.querySelector('[aria-pressed="true"]') || days.querySelector("button:enabled"))?.focus();
   };
   previous.onclick = () => shiftMonth(-1);
   next.onclick = () => shiftMonth(1);
   dialog.querySelector('.calendar-close').onclick = () => dialog.close();
+  if (earliest) {
+    days.onclick = event => {
+      if (!event.target.matches('button:enabled')) return;
+      form.dispatchEvent(new CustomEvent('choose-date', {detail:event.target.value}));
+      dialog.close();
+    };
+    return;
+  }
   form.addEventListener('submit', event => {
     if (!event.submitter || !available(event.submitter.value) || !checkDay()) event.preventDefault();
   });

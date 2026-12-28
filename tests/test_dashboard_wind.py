@@ -140,7 +140,7 @@ class DashboardWindTests(unittest.TestCase):
             result = wind.get_sesh_wind('2026-11-14T11:00', '1:00', station_key='pearl')
         self.assert_ranges(http, 8064)
         self.assertEqual(wind.SESSION_NUM_ROWS, 8064)
-        self.assertEqual(result[-1], data.sort_values('Date/Time').tail(14).wind_spd.tolist())
+        self.assertEqual(result[-1], data.sort_values('Date/Time').tail(12).wind_spd.tolist())
 
     def test_pearl_gviz_retains_all_120_readings_including_newest_two(self):
         data = frame()
