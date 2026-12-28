@@ -1,3 +1,4 @@
+{% set wind_endpoint = 'original_winds' if request.endpoint == 'original_winds' else 'winds' %}
 {% extends "base.html" %}
 {% block content %}
 {% set H = hours|default(1)|int %}
@@ -702,7 +703,7 @@ body  { background: var(--bg) !important; }
           </button>
           <div class="station-menu" role="menu">
             {% for station in stations %}
-              <a role="menuitem" href="{{ url_for('winds', hours=H, station=station.key) }}">{{ station.label }}</a>
+              <a role="menuitem" href="{{ url_for(wind_endpoint, hours=H, station=station.key) }}">{{ station.label }}</a>
             {% endfor %}
           </div>
         </span>
@@ -717,11 +718,11 @@ body  { background: var(--bg) !important; }
       </button>
       <div class="btn-group">
         <a class="btn btn-primary {{ 'active' if H==1 else '' }}"
-           href="{{ url_for('winds', hours=1, station=station_key) if station_param else url_for('winds', hours=1) }}">1 hour</a>
+           href="{{ url_for(wind_endpoint, hours=1, station=station_key) if station_param else url_for(wind_endpoint, hours=1) }}">1 hour</a>
         <a class="btn btn-primary {{ 'active' if H==3 else '' }}"
-           href="{{ url_for('winds', hours=3, station=station_key) if station_param else url_for('winds', hours=3) }}">3 hours</a>
+           href="{{ url_for(wind_endpoint, hours=3, station=station_key) if station_param else url_for(wind_endpoint, hours=3) }}">3 hours</a>
         <a class="btn btn-primary {{ 'active' if H==8 else '' }}"
-           href="{{ url_for('winds', hours=8, station=station_key) if station_param else url_for('winds', hours=8) }}">8 hours</a>
+           href="{{ url_for(wind_endpoint, hours=8, station=station_key) if station_param else url_for(wind_endpoint, hours=8) }}">8 hours</a>
       </div>
     </center>
   </div>
@@ -754,7 +755,7 @@ body  { background: var(--bg) !important; }
       </div>
       {% set link_wind_map = station_key == 'pearl' and H in [1, 3, 8] %}
       {% if link_wind_map %}
-      <a class="stat stat-map" href="{{ url_for('wind_map.page') }}">
+      <a class="stat stat-map" href="{{ url_for('wind_map.original_page' if request.endpoint == 'original_winds' else 'wind_map.page') }}">
         <div class="label">Dir <span class="map-hint">View map ›</span></div>
       {% else %}
       <div class="stat">

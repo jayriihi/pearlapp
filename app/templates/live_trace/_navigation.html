@@ -1,0 +1,16 @@
+    <nav class="lt-bottom" aria-label="Main navigation"><a href="{{ url_for('live_trace.page', hours=hours, station=station, forecast_resolution=config.resolution) }}" {% if not tides_view %}aria-current="page"{% endif %}>{{ icon('live') }}<span>Live</span></a><a href="{{ map_url }}">{{ icon('map') }}<span>Map</span></a><a href="{{ url_for('windput') }}">{{ icon('replay') }}<span>Replay</span></a><button id="lt-more-open" {% if tides_view %}aria-current="page"{% endif %} aria-haspopup="dialog">{{ icon('more') }}<span>More</span></button></nav>
+  </div>
+  <dialog id="lt-more" class="lt-more" aria-labelledby="lt-more-title"><div class="lt-more-heading"><h2 id="lt-more-title">More</h2><button id="lt-more-close">Close</button></div><nav aria-label="More application pages">
+    <a href="{{ url_for('original_winds' if public_release else 'winds', hours=hours, station=station) }}">Original dashboard</a>
+    <a href="{{ url_for('windput') }}">Sessions</a>
+    <a href="{{ url_for('live_trace.tides_page', hours=hours, station=station, forecast_resolution=config.resolution) }}">Tides</a>
+    <a href="{{ url_for('live_trace.tides_page', hours=hours, station=station, forecast_resolution=config.resolution, _anchor='flow') }}">Tidal flow</a>
+    <a href="{{ url_for('dewpoint') }}">Activity Conditions</a>
+    <a class="lt-menu-external" href="http://weather.bm/tools/graphics.asp?name=250KM%20SRI&user=" target="_blank" rel="noopener" aria-label="Bermuda Radar (opens external site)">Bermuda Radar {{ icon('external') }}</a>
+    <a href="{{ golf_entry_url() }}">Bermuda Golf</a>
+    <a href="{{ url_for('about') }}">About</a>
+    <a href="{{ url_for('upwindsports') }}">Upwind Sports</a>
+    {% if local_simulation %}<a id="lt-development-link" href="{{ url_for('live_trace.development', station=station, return_hours=hours, forecast_resolution=config.resolution) }}">Development details</a>{% endif %}
+    <span data-install-entry hidden><button type="button" data-install-open>{{ 'Install Live Winds' if prototype_pwa else 'Install App' }}</button></span>
+  </nav></dialog>
+  {% include '_install_dialog.html' %}

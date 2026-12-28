@@ -1,0 +1,122 @@
+{% from 'live_trace/_icons.html' import icon %}
+{% set tides_view = true %}
+{% set map_url = url_for('live_trace.wind_map', hours=hours, station=station, forecast_resolution=config.resolution, tide_date=day) if prototype_pwa else url_for('wind_map.page') %}
+{% if prototype_pwa %}
+{% set installation = prototype_installation %}
+{% set analytics_preferences = dict(analytics_preferences, url=prototype_analytics_url) %}
+{% endif %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092131">
+  <title>Bermuda Tides · Live Winds · Upwind Sports</title>
+  <link rel="icon" href="{{ url_for('static', filename='icons/favicon.ico') }}">
+  {% include '_analytics.html' %}
+  {% if prototype_pwa %}{% include 'live_trace/_pwa_head.html' %}{% else %}{% include '_install_head.html' %}{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/live-trace.css') }}?v=11">
+  <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/tides.css') }}?v=3">
+  <script id="tides-data" type="application/json">{{ chart | tojson }}</script>
+  <script src="{{ url_for('static', filename='live-trace/tides.js') }}?v=2" defer></script>
+  <script src="{{ url_for('static', filename='live-trace/tides-calendar.js') }}" defer></script>
+</head>
+<body class="live-trace tides">
+  <div class="lt-shell">
+    <header class="lt-header">
+      <a class="lt-home-link" href="{{ url_for('live_trace.page', hours=hours, station=station, forecast_resolution=config.resolution) }}" aria-label="Back to Live Winds"><svg class="lt-sail" viewBox="0 0 32 34" aria-hidden="true"><path d="M18 1 2 25l13-3zM21 6l8 18-10-3zM3 28l26-2-5 5z" fill="currentColor"/></svg></a>
+      <h1>Bermuda Tides</h1>
+      <button class="lt-refresh" aria-label="Refresh tides">{{ icon('refresh') }}</button>
+    </header>
+    <main class="lt-main">
+      <form class="date-controls" method="get" data-today="{{ today }}" data-latest="{{ latest }}">
+        <input type="hidden" name="hours" value="{{ hours }}">
+        <input type="hidden" name="station" value="{{ station }}">
+        <input type="hidden" name="forecast_resolution" value="{{ config.resolution }}">
+        <div class="lt-periods">
+          {% for label, target in [('Today',today),('Tomorrow',tomorrow)] %}
+          <button name="date" value="{{ target }}" {% if target == day %}aria-current="date"{% endif %}>{{ label }}</button>
+          {% endfor %}
+        </div>
+        <button type="button" class="calendar" aria-label="Select Bermuda date" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6m10-6v6M3 11h18"/></svg>
+        </button>
+        <time datetime="{{ day }}">{{ day.strftime('%a %d %b') }}<small>Bermuda time</small></time>
+        <dialog id="tide-calendar" aria-labelledby="calendar-month">
+          <div class="calendar-header">
+            <button type="button" aria-label="Previous month">{{ icon('chevron') }}</button>
+            <strong id="calendar-month" aria-live="polite"></strong>
+            <button type="button" aria-label="Next month">{{ icon('chevron') }}</button>
+          </div>
+          <div class="calendar-grid calendar-week" aria-hidden="true">
+            {% for name in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] %}<span>{{ name }}</span>{% endfor %}
+          </div>
+          <div class="calendar-grid calendar-days"></div>
+          <button type="button" class="calendar-close">Close</button>
+        </dialog>
+      </form>
+      {% if chart %}
+      <section class="height">
+        <div class="heading"><h2>Tide height</h2><span>ft · MLLW</span></div>
+        {% set moon = chart.moon %}
+        <div class="moon">
+          {% if moon.fraction %}
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            {% if moon.fraction == 1 %}<circle cx="10" cy="10" r="10"/>
+            {% else %}
+            <path d="M10 0 A10 10 0 0 {{ 1 if moon.growing else 0 }} 10 20
+              {% if moon.fraction != 0.5 %}A{{ (1-2*moon.fraction)|abs * 10 }} 10 0 0 {{ 1 if moon.growing == (moon.fraction < 0.5) else 0 }} 10 0{% endif %}Z"/>
+            {% endif %}
+          </svg>
+          {% endif %}
+          {% if moon.growing is not none %}
+          <svg class="arrow" viewBox="0 0 12 20" aria-label="Illumination {{ 'increasing' if moon.growing else 'decreasing' }}" role="img"><path d="{{ 'M6 18V2M1 7l5-5 5 5' if moon.growing else 'M6 2v16M1 13l5 5 5-5' }}"/></svg>
+          {% endif %}
+          {{ moon.label }}
+        </div>
+        <div class="plot" tabindex="0" role="group" aria-label="Tide height. Drag or use arrow keys to inspect">
+          <svg class="curve" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="marker"></div><output class="lt-inspection" hidden></output>
+        </div>
+      </section>
+      {% if chart.now is not none %}
+      <section class="turns" aria-label="Previous and next tides">
+        <div id="previous"></div><div id="trend"></div><div id="next"></div>
+      </section>
+      {% endif %}
+      <section class="events" aria-label="Daily high and low tides"></section>
+      <section id="flow">
+        <div class="heading"><h2>Tidal flow</h2><strong id="status"></strong></div>
+        <div class="plot" tabindex="0" role="group" aria-label="Calculated tidal flow. Drag or use arrow keys to inspect">
+          <div class="lane"><b>↓ Outgoing</b><div class="rail"></div></div>
+          <div class="lane"><b>↑ Incoming</b><div class="rail"></div></div>
+          <div class="marker"></div><output class="lt-inspection" hidden></output>
+        </div>
+        <div class="strengths">
+          {% for name in ['Very weak','Weak','Moderate','Strong','Very strong','Extreme'] %}
+          <span class="s{{ loop.index0 }}">{{ name }}</span>
+          {% endfor %}
+        </div>
+        <p class="disclaimer">Calculated flow, not measured current.</p>
+      </section>
+      {% else %}
+      <p class="lt-status" role="status">Tide predictions are unavailable for this date. Try refreshing or selecting another day.</p>
+      {% endif %}
+      <details class="lt-information">
+        <summary>Understanding tides</summary>
+        <h3>Tide height</h3>
+        <p>The turquoise line shows the predicted rise and fall of the tide throughout the day. Heights are expressed in feet relative to Mean Lower Low Water (MLLW), a standard reference level for tides.</p>
+        <h3>Tidal flow</h3>
+        <p>Tide height and tidal flow are not the same thing. The tide generally rises or falls fastest between high and low tide, rather than at high or low tide itself.</p>
+        <p>The two coloured bands show when the tide is incoming or outgoing, with colours indicating relative strength from very weak through to extreme.</p>
+        <p>Flow strength is calculated from changes in predicted tide height. It is not a measurement of actual water current, which can vary considerably around Bermuda's channels, sounds and harbours.</p>
+        <h3>The moon and tides</h3>
+        <p>Around a new or full moon, we generally experience spring tides, with a greater difference between high and low water.</p>
+        <p>Around a half moon, we generally experience neap tides, with a smaller difference between high and low water.</p>
+        <p>The moon icon shows its phase, while the arrow indicates whether the illuminated portion is increasing or decreasing. The accompanying text indicates whether we are moving towards spring or neap tides. Local tides may lag behind the moon's phases.</p>
+        <p>All tide heights and times are based on NOAA predictions for St. George's Island and displayed in Bermuda local time.</p>
+      </details>
+    </main>
+    {% include 'live_trace/_navigation.html' %}
+</body>
+</html>

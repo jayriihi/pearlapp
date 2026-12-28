@@ -1,0 +1,12 @@
+{% macro icon(name) -%}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{% if name == 'live' %}<path d="M2 13h4l3-9 6 17 3-8h4"/>
+{% elif name == 'map' %}<path d="m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3zM9 2v17M15 5v17"/>
+{% elif name == 'replay' %}<path d="M4 8a9 9 0 1 1-1 8M4 3v5h5M12 7v6l4 2"/>
+{% elif name == 'more' %}<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>
+{% elif name == 'refresh' %}<path d="M21 11a9 9 0 1 1-3-6M21 2v6h-6"/>
+{% elif name == 'chevron' %}<path d="m9 5 7 7-7 7"/>
+{% elif name == 'trend' %}<path d="M5 12h14"/>
+{% elif name == 'external' %}<path d="M15 3h6v6M10 14 21 3M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/>
+{% endif %}</svg>
+{%- endmacro %}

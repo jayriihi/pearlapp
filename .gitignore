@@ -78,3 +78,18 @@ maintenance.on
 
 # Shared Activity Conditions weather cache; never deployment source.
 /instance/activity-forecast/
+
+# Latest shared Windguru snapshot; no credentials or runtime cache in Git.
+/instance/live-trace-windguru/
+/instance/live-trace-tides/
+/.live-trace-deps/
+
+# Preserve local design/review work without shipping unused preview assets.
+/app/static/wind-map/satellite/*.webp
+!/app/static/wind-map/satellite/balanced-79a4f2b90da8.webp
+!/app/static/wind-map/satellite/balanced10-83-c28eb1587fc2.webp
+/tools/review_live_trace*.cjs
+/tools/review_live_winds*.cjs
+/tools/review_direction_history.cjs
+/tools/review_windguru.cjs
+/tools/review_windguru_server.py

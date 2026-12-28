@@ -1,0 +1,29 @@
+{% set installation = prototype_installation %}
+{% set analytics_preferences = dict(analytics_preferences, url=prototype_analytics_url) %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b2738">
+  <title>Analytics preferences · Live Winds</title>
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-logo-180x180_v3.png') }}">
+  {% set install_ui = false %}{% include 'live_trace/_pwa_head.html' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/live-trace.css') }}">
+  <style>main { max-width:36rem; margin:2rem auto; padding:1rem; line-height:1.5; } button { padding:.7rem; } #analytics-save-error { color:#ffceb5; }</style>
+</head>
+<body class="live-trace lt-preferences"><main>
+  <h1>Live Winds analytics preferences</h1>
+  <p id="analytics-status" role="status" aria-live="polite">Checking this browser/app…</p>
+  <button id="analytics-toggle" type="button" disabled>Checking preference…</button>
+  <p id="analytics-save-error" role="alert" hidden></p>
+  <p>This uses the existing wind-app analytics exclusion in this browser or installed app. Check each Home Screen app separately; iOS storage sharing can vary.</p>
+  <p>This page never sends analytics, including when tracking is enabled.</p>
+  <p><a href="{{ return_to }}" target="_self">Return to Live Winds</a></p>
+  <noscript>JavaScript is needed to view or change this preference.</noscript>
+</main><script>
+{% include '_analytics.js' %}
+UpwindAnalytics.preferences(window, document, {{ analytics_preferences | tojson }});
+</script></body>
+</html>
