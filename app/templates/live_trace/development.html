@@ -35,7 +35,7 @@
       </form>
       <p id="lt-forecast-metadata">{% if config.forecast %}{{ 'Simulated model points' if config.forecast.simulated else 'WG Mix native forecast points' }} · issued <time datetime="{{ forecast_issued_at }}">{{ forecast_issued_at }}</time>. Future window: {{ config.forecast_minutes }} minutes.{% else %}Forecast unavailable. Selected simulation: {{ config.resolution }}. Live history remains available.{% endif %}</p>
       <p>The resolution selector affects explicitly enabled local simulations only. WG Mix always uses the timestamps provided by Windguru; it cannot be resampled through this control.</p>
-      <p>Wind Map returns to your selected Live Winds view. Replay opens the existing Sessions page.</p>
+      <p>Wind Map returns to your selected Live Winds view. Replay shows historical wind and tide conditions.</p>
       <a href="{{ url_for('winds', hours=hours, station=station) }}">Original wind dashboard</a>
     </section>
   </main>

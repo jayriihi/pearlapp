@@ -12,9 +12,10 @@ const telemetry=/(?:google-analytics\.com|analytics\.google\.com|googletagmanage
     const replayHtml=execFileSync(process.env.ANALYTICS_REVIEW_PYTHON||'python',['-B','-c',`
 from unittest.mock import patch
 from app import app
-values=('12:00','13:00',1,0,'2026-12-28','12:00',12,20,5,90,['12:00'],[12])
-with patch('app.modules.wind_data_functionsc.get_sesh_wind',return_value=values),patch('app.views.sesh_tide.get_tide_data_for_session',return_value=('Incoming','Outgoing','11:00','Low','14:00','High')):
-    result=app.test_client().post('/windput',data={'sessiondatetime':'2026-12-28T12:00','duration':'1:00','station':'pearl'})
+from app.live_trace import replay
+values=[dict(timestamp=replay.parse('2026-11-14T12:05','1:00')[0],speed=12,gust=20,direction=90)]
+with patch('app.live_trace.replay.history',return_value=values),patch('app.live_trace.replay.tide_summary',return_value=None):
+    result=app.test_client().post('/windput',data={'sessiondatetime':'2026-11-14T12:00','duration':'1:00','station':'pearl'})
     assert result.status_code==200
     print(result.text)
 `],{cwd:process.cwd(),env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}}).toString();
@@ -120,8 +121,8 @@ with patch('app.modules.wind_data_functionsc.get_sesh_wind',return_value=values)
       await ready('/dewpointplus');await page.waitForSelector('[data-metric="temp"]');
       await page.locator('[data-metric="temp"]').click();await page.locator('[data-metric="temp"]').click();
       assert.equal(await count('forecast_metric_select'),1);
-      await ready('/windput');await page.locator('#sessiondatetime').fill('2026-12-28T12:00');await page.locator('#durH').selectOption('1');
-      await page.getByRole('button',{name:'See what the wind was →'}).click();await page.waitForSelector('#replay-generated',{state:'attached'});
+      await ready('/windput');await page.locator('#yesterday').click();await page.locator('#start').fill('12:00');await page.locator('.presets button[value="60"]').click();
+      await page.getByRole('button',{name:'View replay'}).click();await page.waitForSelector('#replay-generated',{state:'attached'});
       await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('audit-events')||'[]').some(e=>e[1]==='replay_session_generated'));
       await collected('replay_session_generated');
       assert.equal(await count('replay_session_generated'),1);const reloadLoading=requests.length;await page.reload();await page.waitForLoadState('domcontentloaded');await collected('page_view',reloadLoading);

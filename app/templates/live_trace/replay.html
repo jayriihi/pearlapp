@@ -1,0 +1,50 @@
+{% from 'live_trace/_icons.html' import icon %}
+{% macro duration(minutes) -%}
+{% if minutes >= 60 %}{{ minutes // 60 }} h{% endif %}{% if minutes % 60 %} {{ minutes % 60 }} min{% endif %}
+{%- endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#092131">
+  <meta name="apple-mobile-web-app-title" content="Live Winds">
+  <title>Replay · {{ station_label if result else 'Choose a time' }} · Live Winds</title>
+  <link rel="icon" href="{{ url_for('static', filename='icons/favicon.ico') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-logo-180x180_v3.png') }}">
+  {% include '_analytics.html' %}
+  {% include '_home_screen_resume.html' %}
+  {% include '_install_head.html' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/live-trace.css') }}?v=11">
+  <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/tides.css') }}?v=3">
+  <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/replay.css') }}?v=1">
+  {% if result %}
+  <script src="{{ url_for('static', filename='live-trace/live-trace.js') }}?v=12" defer></script>
+  <script src="{{ url_for('static', filename='live-trace/replay-chart.js') }}?v=1" defer></script>
+  {% else %}
+  <script src="{{ url_for('static', filename='live-trace/tides-calendar.js') }}?v=2" defer></script>
+  {% endif %}
+  <script src="{{ url_for('static', filename='live-trace/replay.js') }}?v=1" defer></script>
+</head>
+<body class="live-trace tides replay">
+  <div class="lt-shell">
+    <header class="lt-header">
+      <a class="lt-home-link" href="{{ live_url }}" aria-label="Back to Live Winds"><svg class="lt-sail" viewBox="0 0 32 34" aria-hidden="true"><path d="M18 1 2 25l13-3zM21 6l8 18-10-3zM3 28l26-2-5 5z" fill="currentColor"/></svg></a>
+      <h1>Replay</h1>
+      {% if result %}<a class="edit" href="{{ url_for('windput', edit=1) }}">Edit replay</a>
+      {% else %}<span class="lt-time">Bermuda time</span>{% endif %}
+    </header>
+    <main class="lt-main">
+      {% if error %}<p class="lt-status" role="alert">{{ error }}</p>{% endif %}
+      {% block content %}{% endblock %}
+      <details class="lt-information">
+        <summary>About station readings</summary>
+        <p>Replay includes reports after your start time through your finish. Times indicate when readings were reported. A sampling window can extend before your start.</p>
+        <p>Pearl Island posts every five minutes. Wind and direction cover the last two minutes. Gusts are the highest three-second running average in the five-minute window.</p>
+        <p>Other sources may use different sampling periods. Crescent model estimates conditions from NMB readings. Bearings show where wind comes from. Arrows point downwind.</p>
+        <p>NOAA tide predictions describe water level. Local currents can differ.</p>
+      </details>
+    </main>
+{% include 'live_trace/_navigation.html' %}
+</body>
+</html>

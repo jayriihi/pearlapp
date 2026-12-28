@@ -4,9 +4,10 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from flask import render_template, request, session, jsonify, redirect, url_for, send_from_directory, make_response
 from app import app
+from app.live_trace import replay, production_release, local_simulation_allowed
 from app.activity_forecast import ForecastCache, rolling_windows, current_is_usable, WARNING_AGE
 from pathlib import Path
-from app.modules import wind_data_functionsc, tide_now, sesh_tide, tidal_data_retrieval
+from app.modules import wind_data_functionsc, tide_now, tidal_data_retrieval
 from app.modules.wind_data_functionsc import NoWindDataError
 from app.modules.tide_now import NoTideDataError
 from app.modules.logging_utils import log
@@ -63,10 +64,6 @@ def _fmt_hhmm(x):
         return x.strftime("%H:%M")
     except Exception:
         return "–"
-
-
-def _has_session_values(*keys):
-    return all(session.get(key) for key in keys)
 
 
 API_CLIENT_ENV_VARS = {
@@ -463,145 +460,111 @@ def graph_8hr():
     return winds(8)
 
 
-def _parse_dt(s):
-    if not s:
-        return None
-    for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S"):
-        try:
-            return datetime.strptime(s, fmt)
-        except ValueError:
-            pass
-    return None
+@app.template_filter("replay_time")
+def replay_time(stamp):
+    return replay.local(stamp).strftime("%H:%M")
+
+
+def replay_page(values, records, now, result=None, error=None, status=200, generated=False):
+    station = values["station"]
+    origin = values["origin"]
+    hours = values["hours"]
+    resolution = values["resolution"]
+    context = dict(station=origin, hours=hours, forecast_resolution=resolution)
+    enabled = app.config["LIVE_TRACE_ENABLED"]
+    live_url = url_for("live_trace.page" if enabled else "winds", **context)
+    map_url = url_for("live_trace.wind_map", **context) if production_release() else url_for("wind_map.page")
+    first = replay.local(records[0]["timestamp"]) if records else None
+    last = replay.local(records[-1]["timestamp"]) if records else None
+    today = replay.local(now).date()
+    if not replay.valid_wall(values["start"]):
+        values["duration"] = "1:00"
+        finish = last if last and last.date() == today else replay.local(now)
+        if finish.hour == 0 and finish.minute == 0:
+            finish = replay.local(now)
+        start = replay.local(finish.timestamp() - 3600)
+        if start.date() != today:
+            start = replay.local(now).replace(hour=0, minute=0)
+            elapsed = max(1, int((finish.timestamp() - start.timestamp()) // 60))
+            values["duration"] = f"{elapsed // 60}:{elapsed % 60:02}"
+        values.update(start=start.strftime("%Y-%m-%dT%H:%M"), fold=str(start.fold))
+    response = make_response(render_template(
+        "sesh_wind.html" if result else "windput.html", replay_view=True, station=origin,
+        station_key=station, station_label=replay.STATION_LABELS[station], stations=replay.STATION_LABELS,
+        hours=hours, config={"resolution": resolution}, live_url=live_url, map_url=map_url,
+        local_simulation=local_simulation_allowed(), public_release=production_release(),
+        trace_enabled=enabled, values=values, first=first, last=last, today=today,
+        now=now, earliest=first.date() if first else today - timedelta(days=28),
+        result=result, error=error, replay_generated=generated), status)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @app.route("/windput", methods=["POST", "GET"])
 def windput():
-    pearl_station_key = wind_data_functionsc.DEFAULT_STATION_KEY
-    stations = [
-        {"key": key, "label": meta["label"]}
-        for key, meta in wind_data_functionsc.STATIONS.items()
-    ]
-
+    args = request.args
+    origin = wind_data_functionsc.resolve_station_key(args.get("station"))
+    hours = args.get("hours", 1, type=int)
+    resolution = args.get("forecast_resolution", "1h")
+    values = dict(station=origin, origin=origin, hours=hours if hours in (1, 3, 8) else 1,
+                  resolution=resolution if resolution in ("1h", "2h", "off") else "1h",
+                  start="", duration="1:00", fold="0")
     if request.method == "POST":
-        dt_raw = request.form.get("sessiondatetime", "").strip()
-        dt = _parse_dt(dt_raw)
-        if not dt:
-            dt = datetime.now()
-
-        session["sessiondatetime"] = dt.strftime("%Y-%m-%dT%H:%M")
-
-        dur_raw = request.form.get("duration", "0:00")
-        try:
-            h_str, m_str = dur_raw.split(":", 1)
-            h, m = int(h_str), int(m_str)
-        except Exception:
-            h, m = 0, 0
-        m = max(0, min(59, m))
-        session["duration"] = f"{h}:{m:02d}"
-        session["duration_minutes"] = h * 60 + m
-        session["station_key"] = wind_data_functionsc.resolve_station_key(
-            request.form.get("station")
-        )
-
-        return wind()
-
-    return render_template(
-        "windput.html",
-        station_key=pearl_station_key,
-        stations=stations,
-    )
+        values.update(station=request.form.get("station", origin),
+                      start=request.form.get("sessiondatetime", ""),
+                      duration=request.form.get("duration", ""), fold=request.form.get("fold", "0"))
+        return wind(values)
+    if args.get("edit") and session.get("replay"):
+        values = session["replay"]
+    now = int(datetime.now(timezone.utc).timestamp())
+    try:
+        records = replay.history(values["station"], now)
+    except Exception:
+        return replay_page(values, [], now, error="Station history unavailable. Try again shortly.")
+    if not records:
+        return replay_page(values, [], now, error="No readings available for this station.")
+    return replay_page(values, records, now)
 
 
 @app.route("/wind")
-def wind():
-    if not _has_session_values("sessiondatetime", "duration"):
-        return redirect(url_for("windput"))
-
-    station_key = wind_data_functionsc.resolve_station_key(
-        session.get("station_key")
-    )
-    station_label = wind_data_functionsc.STATIONS[station_key]["label"]
-
+def wind(values=None):
+    if values is None:
+        values = session.get("replay")
+        if not values and session.get("sessiondatetime") and session.get("duration"):
+            station = wind_data_functionsc.resolve_station_key(session.get("station_key"))
+            values = dict(station=station, origin=station, hours=1, resolution="1h", fold="0",
+                          start=session["sessiondatetime"], duration=session["duration"])
+        if not values:
+            return redirect(url_for("windput"))
+    now = int(datetime.now(timezone.utc).timestamp())
+    if values["station"] not in replay.STATION_LABELS:
+        values["station"] = values["origin"]
+        return replay_page(values, [], now, error="Choose a station.", status=400)
     try:
-        (
-            string_start_time,
-            string_end_time,
-            h,
-            m,
-            sesh_start_date_str,
-            sesh_start_time_str,
-            avg_wind_spd,
-            wind_max,
-            wind_min,
-            avg_wind_dir,
-            date_time_index_series_str,
-            wind_spd_series,
-        ) = wind_data_functionsc.get_sesh_wind(
-            session["sessiondatetime"],
-            session["duration"],
-            station_key=session.get("station_key"),
-        )
-    except Exception as e:
-        log(f"[wind] session wind fetch failed: {e}")
-        return render_template(
-            "session_error.html",
-            message="Session wind data is temporarily unavailable.",
-        ), 503
-
-    if any(value is None for value in (avg_wind_spd, wind_max, wind_min, avg_wind_dir)):
-        return render_template(
-            "session_error.html",
-            message="No session data found for the selected range.",
-        ), 404
-
-    # Round and convert to integers for display
-    avg_wind_spd = round(avg_wind_spd, 1)
-    wind_max = int(round(wind_max, 0))
-    wind_min = int(round(wind_min, 0))
-    avg_wind_dir = int(round(avg_wind_dir, 0))
-
+        start, minutes = replay.parse(values["start"], values["duration"], values["fold"])
+        end = start + minutes * 60
+        if end > now:
+            raise ValueError("Choose a finish time in the past.")
+    except ValueError as exc:
+        return replay_page(values, [], now, error=str(exc), status=400)
+    session["replay"] = values
     try:
-        (
-            flow_state_beg,
-            flow_state_end,
-            prev_peak_time,
-            prev_peak_state,
-            next_peak_time,
-            next_peak_state,
-        ) = sesh_tide.get_tide_data_for_session(
-            session["sessiondatetime"], session["duration"]
-        )
-    except Exception as e:
-        log(f"[wind] session tide fetch failed: {e}")
-        flow_state_beg = "Slack"
-        flow_state_end = "Slack"
-        prev_peak_time = None
-        prev_peak_state = None
-        next_peak_time = None
-        next_peak_state = None
-
-    return render_template(
-        "sesh_wind.html",
-        replay_generated=request.method == "POST",
-        station_key=station_key,
-        value_avg=avg_wind_spd,
-        value_max=wind_max,
-        value_min=wind_min,
-        value_date=sesh_start_date_str,
-        value_time=sesh_start_time_str,
-        value_hours=h,
-        value_minutes=m,
-        value_avg_wind_dir=avg_wind_dir,
-        station_label=station_label,
-        labels=date_time_index_series_str,
-        values=wind_spd_series,
-        flow_state_beg=flow_state_beg,
-        flow_state_end=flow_state_end,
-        prev_peak_time=prev_peak_time,
-        prev_peak_state=prev_peak_state,
-        next_peak_time=next_peak_time,
-        next_peak_state=next_peak_state,
-    )
+        records = replay.history(values["station"], now)
+    except Exception:
+        return replay_page(values, [], now, error="Station history unavailable. Please try again.", status=503)
+    if not records:
+        return replay_page(values, [], now, error="No readings available for this station.", status=404)
+    result = replay.summarize(records, start, end)
+    if not result:
+        return replay_page(values, records, now, error="No wind readings in this period. Try another time.", status=404)
+    begin, finish = replay.local(start), replay.local(end)
+    clock_change = begin.utcoffset() != finish.utcoffset() or begin.fold or finish.fold
+    result.update(begin=begin, finish=finish, minutes=minutes, clock_change=clock_change)
+    try:
+        result["tide"] = replay.tide_summary(start, end)
+    except Exception:
+        result["tide"] = None
+    return replay_page(values, records, now, result=result, generated=request.method == "POST")
 
 
 @app.route("/graph_temp")

@@ -1,10 +1,20 @@
-    <nav class="lt-bottom" aria-label="Main navigation"><a href="{{ url_for('live_trace.page', hours=hours, station=station, forecast_resolution=config.resolution) }}" {% if not tides_view %}aria-current="page"{% endif %}>{{ icon('live') }}<span>Live</span></a><a href="{{ map_url }}">{{ icon('map') }}<span>Map</span></a><a href="{{ url_for('windput') }}">{{ icon('replay') }}<span>Replay</span></a><button id="lt-more-open" {% if tides_view %}aria-current="page"{% endif %} aria-haspopup="dialog">{{ icon('more') }}<span>More</span></button></nav>
+    {% set replay_url = url_for('windput') %}
+    {% if station != 'pearl' or hours != 1 or config.resolution != '1h' %}
+      {% set replay_url = url_for('windput', station=station, hours=hours, forecast_resolution=config.resolution) %}
+    {% endif %}
+    <nav class="lt-bottom" aria-label="Main navigation">
+      <a href="{{ live_url or url_for('live_trace.page', hours=hours, station=station, forecast_resolution=config.resolution) }}" {% if not tides_view and not replay_view %}aria-current="page"{% endif %}>{{ icon('live') }}<span>Live</span></a>
+      <a href="{{ map_url }}">{{ icon('map') }}<span>Map</span></a>
+      <a href="{{ replay_url }}" {% if replay_view %}aria-current="page"{% endif %}>{{ icon('replay') }}<span>Replay</span></a>
+      <button id="lt-more-open" {% if tides_view %}aria-current="page"{% endif %} aria-haspopup="dialog">{{ icon('more') }}<span>More</span></button>
+    </nav>
   </div>
   <dialog id="lt-more" class="lt-more" aria-labelledby="lt-more-title"><div class="lt-more-heading"><h2 id="lt-more-title">More</h2><button id="lt-more-close">Close</button></div><nav aria-label="More application pages">
     <a href="{{ url_for('original_winds' if public_release else 'winds', hours=hours, station=station) }}">Original dashboard</a>
-    <a href="{{ url_for('windput') }}">Sessions</a>
+    {% if trace_enabled | default(true) %}
     <a href="{{ url_for('live_trace.tides_page', hours=hours, station=station, forecast_resolution=config.resolution) }}">Tides</a>
     <a href="{{ url_for('live_trace.tides_page', hours=hours, station=station, forecast_resolution=config.resolution, _anchor='flow') }}">Tidal flow</a>
+    {% endif %}
     <a href="{{ url_for('dewpoint') }}">Activity Conditions</a>
     <a class="lt-menu-external" href="http://weather.bm/tools/graphics.asp?name=250KM%20SRI&user=" target="_blank" rel="noopener" aria-label="Bermuda Radar (opens external site)">Bermuda Radar {{ icon('external') }}</a>
     <a href="{{ golf_entry_url() }}">Bermuda Golf</a>
