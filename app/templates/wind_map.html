@@ -4,21 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b2033">
-  <meta name="apple-mobile-web-app-title" content="Live Winds">
-  <title>Bermuda live wind map · Pearl</title>
-  {% include "_home_screen_resume.html" %}
+  {% if not trace_return %}<meta name="apple-mobile-web-app-title" content="Live Winds">{% endif %}
+  <title>Bermuda live wind map · {{ 'Live Winds' if trace_return else 'Pearl' }}</title>
+  {% if not trace_return %}{% include "_home_screen_resume.html" %}{% endif %}
   {% include "_analytics.html" %}
-  {% with install_ui=false %}{% include "_install_head.html" %}{% endwith %}
+  {% with install_ui=false %}
+    {% if trace_return %}{% include "live_trace/_pwa_head.html" %}{% else %}{% include "_install_head.html" %}{% endif %}
+  {% endwith %}
   <link rel="icon" href="{{ url_for('static', filename='icons/favicon.ico') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-logo-180x180_v3.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='wind-map/map.css') }}">
 </head>
-<body>
+<body{% if satellite or trace_return %} class="{{ 'satellite' if satellite else '' }}{{ ' live-winds-map' if trace_return else '' }}"{% endif %}{% if satellite %} data-satellite="{{ satellite }}"{% endif %}>
   <div class="map-page">
     <header class="map-header">
-      <a class="back-link" id="back-to-pearl" href="{{ url_for('winds', hours=1) }}"><span aria-hidden="true">←</span> Back to Pearl</a>
-      <div class="heading"><a class="wordmark" href="{{ url_for('winds', hours=1) }}">PEARL</a><h1>Bermuda live wind map</h1></div>
+      {% set back_url = trace_return or url_for('original_winds' if request.endpoint == 'wind_map.original_page' else 'winds', hours=1) %}
+      {% set back_label = 'Back to Live Winds' if trace_return else 'Back to Pearl' %}
+      <a class="back-link" id="back-to-pearl" href="{{ back_url }}"><span aria-hidden="true">←</span> {{ back_label }}</a>
+      <div class="heading"><a class="wordmark" href="{{ trace_history or back_url }}"{% if trace_return %} aria-label="Back to Live Winds"{% endif %}>PEARL</a><h1>Bermuda live wind map</h1></div>
       <button class="preview-badge mode-toggle" id="wind-mode-toggle" type="button" aria-controls="explore-controls" aria-expanded="false">Explore</button>
     </header>
     <main class="map-stage" aria-label="Bermuda wind direction map">
@@ -56,13 +60,14 @@
     <footer class="map-footer">
       <details class="map-explanation"><summary class="preview-note"><span class="station-dot" aria-hidden="true"></span><strong>Pearl Island station</strong><span aria-label="About this visualization">ⓘ</span></summary><p>Direction shown uniformly across Bermuda. Local conditions vary.</p></details>
       <div class="map-credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><a href="{{ url_for('wind_map.geography') }}">Map data ↓</a></div>
+      {% if satellite %}<small class="satellite-credit">Contains modified Copernicus Sentinel data 2026 · {{ 'Earth Search' if satellite == 'balanced10' else 'Copernicus Browser' }}</small>{% endif %}
     </footer>
   </div>
-  <noscript><p class="no-script">Enable JavaScript to view the map. <a href="{{ url_for('winds', hours=1) }}">Back to Pearl</a></p></noscript>
+  <noscript><p class="no-script">Enable JavaScript to view the map. <a href="{{ back_url }}">{{ back_label }}</a></p></noscript>
   <script id="map-config" type="application/json">{{ {'station': station, 'dataUrl': url_for('static', filename='wind-map/data/'), 'observationUrl': url_for('wind_map.observation'), 'pollSeconds': poll_seconds, 'staleSeconds': stale_seconds} | tojson }}</script>
   <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
   <script src="{{ url_for('static', filename='wind-map/wind.js') }}" defer></script>
   <script src="{{ url_for('static', filename='wind-map/live.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='wind-map/map.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='wind-map/map.js') }}?v=3" defer></script>
 </body>
 </html>

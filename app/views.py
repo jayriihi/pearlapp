@@ -293,6 +293,7 @@ def api_pearl_latest():
         return jsonify({"error": "internal_error", "status": "error"}), 500
 
 
+@app.route("/original/winds/<int:hours>", endpoint="original_winds")
 @app.route("/winds/<int:hours>")
 def winds(hours: int):
     raw_station = request.args.get("station")

@@ -19,6 +19,7 @@
 
     constructor(map, fromDegrees) {
       this.map = map;
+      this.satellite = Boolean(document.body?.dataset.satellite);
       this.canvas = document.createElement('canvas');
       this.canvas.className = 'wind-canvas';
       this.canvas.setAttribute('aria-hidden', 'true');
@@ -183,15 +184,15 @@
         ctx.lineTo(p.x, p.y);
         // A faint outline keeps the same aqua trails readable over pale land,
         // without per-particle shadows, gradients or land-dependent sampling.
-        ctx.globalAlpha = .25 * fade;
-        ctx.strokeStyle = '#183e49';
+        ctx.globalAlpha = (this.satellite ? .8 : .25) * fade;
+        ctx.strokeStyle = this.satellite ? '#061b2c' : '#183e49';
         ctx.lineWidth = 2.5;
         ctx.stroke();
-        ctx.globalAlpha = .34 * fade;
+        ctx.globalAlpha = (this.satellite ? .82 : .34) * fade;
         ctx.strokeStyle = WIND_SERIES_COLOR;
         ctx.lineWidth = 1;
         ctx.stroke();
-        ctx.globalAlpha = .62 * fade;
+        ctx.globalAlpha = (this.satellite ? 1 : .62) * fade;
         ctx.strokeStyle = WIND_SERIES_COLOR;
         ctx.beginPath();
         ctx.moveTo(p.x - dx * 3, p.y - dy * 3);

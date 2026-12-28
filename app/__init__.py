@@ -66,3 +66,8 @@ register_installation(app, "pearl")
 from app.analytics_preferences import register_analytics_preferences
 
 register_analytics_preferences(app, "pearl")
+
+# Opt-in preview only. Neither debug mode nor APP_ENV implicitly enables it.
+from app.live_trace import register_live_trace
+
+register_live_trace(app)

@@ -38,6 +38,26 @@ class WindMapTests(unittest.TestCase):
         self.assertEqual(PEARL_STATION['bearing_reference'], 'true north')
         self.assertEqual(PEARL_STATION['magnetic_correction_deg'], 0)
 
+    def test_satellite_preview_is_local_opt_in_and_assets_are_registered(self):
+        with patch.dict(app.config, LIVE_TRACE_ENABLED=True, NAVIGATION_ENV='development'):
+            for path in ('/wind-map', '/wind-map?satellite=unknown'):
+                self.assertNotIn('data-satellite', self.client.get(path).text)
+            registration = json.loads((DATA.parent / 'satellite/registration.json').read_text())
+            self.assertEqual(registration['projection'], 'EPSG:3857')
+            west, south, east, north = registration['bounds']
+            self.assertTrue(west < PEARL_STATION['longitude'] < east)
+            self.assertTrue(south < PEARL_STATION['latitude'] < north)
+            for name, asset in registration['variants'].items():
+                html = self.client.get('/wind-map?satellite=' + name).text
+                self.assertIn(f'data-satellite="{name}"', html)
+                self.assertIn('Contains modified Copernicus Sentinel data 2026', html)
+                with self.client.get('/static/wind-map/satellite/' + asset['filename']) as response:
+                    self.assertEqual(response.mimetype, 'image/webp')
+                    self.assertEqual(hashlib.sha256(response.data).hexdigest(), asset['sha256'])
+                    self.assertIn('immutable', response.headers['Cache-Control'])
+        with patch.dict(app.config, LIVE_TRACE_ENABLED=True, NAVIGATION_ENV='production'):
+            self.assertNotIn('data-satellite', self.client.get('/wind-map?satellite=true').text)
+
     def test_all_routed_standalone_pages_use_the_shared_analytics_include(self):
         templates = Path(app.root_path) / app.template_folder
         analytics = (templates / '_analytics.html').read_text()

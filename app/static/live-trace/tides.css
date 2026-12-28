@@ -1,0 +1,92 @@
+.tides .lt-shell { padding-top:var(--lt-safe-header-top,calc(env(safe-area-inset-top) + 12px)); background:#092131; }
+.tides .lt-header { padding:0; min-height:57px; }
+.tides .lt-more { overflow-y:auto; }
+.tides .lt-main { min-width:0; }
+.tides h1 { flex:1; font-size:22px; margin:0; }
+.tides .lt-refresh { width:44px; }
+.date-controls, .heading, .moon, .events, .turns { display:flex; align-items:center; }
+.date-controls { gap:8px; padding:12px 0; border-bottom:1px solid var(--lt-line); }
+.date-controls .lt-periods { flex:1; margin:0; }
+.date-controls button, .calendar { background:#143748; border:0; border-radius:8px; color:inherit; font-weight:700; font-size:14px; min-height:44px; flex:1; }
+.calendar { flex:none; width:44px; position:relative; display:grid; place-items:center; }
+.calendar svg { width:22px; }
+#tide-calendar {
+  width:min(382px, calc(100% - 20px));
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  background:#103044; color:var(--lt-ink); border:1px solid #567686;
+  border-radius:14px; padding:12px; text-align:center;
+}
+#tide-calendar::backdrop { background:#00111bc9; }
+.calendar-header { display:flex; justify-content:space-between; align-items:center; }
+.calendar-header svg { width:22px; height:22px; vertical-align:middle; }
+.calendar-header button:first-child svg { transform:rotate(180deg); }
+.calendar-grid { display:grid; grid-template-columns:repeat(7,1fr); }
+.calendar-week { font-size:12px; color:var(--lt-muted); margin:10px 0 6px; }
+#tide-calendar button { background:transparent; color:var(--lt-aqua); min-width:44px; font-size:16px; }
+#tide-calendar .calendar-days button { min-width:0; color:var(--lt-ink); }
+#tide-calendar .calendar-days [aria-current="date"] { box-shadow:inset 0 0 0 2px var(--lt-aqua); }
+#tide-calendar .calendar-days [aria-pressed="true"] { background:var(--lt-aqua); color:var(--lt-bg); }
+#tide-calendar button:disabled { color:#74838c; cursor:default; }
+#tide-calendar .calendar-close { width:100%; margin-top:6px; border-top:1px solid var(--lt-line); border-radius:0; }
+.date-controls time { text-align:right; font-weight:700; font-size:14px; }
+.date-controls small { display:block; margin-top:3px; color:var(--lt-muted); font-size:11px; }
+.heading { justify-content:space-between; margin:16px 0 0; font-size:14px; color:var(--lt-muted); }
+.heading h2 { margin:0; font-size:21px; color:var(--lt-ink); }
+.moon { justify-content:flex-end; gap:4px; font-size:12px; color:var(--lt-gust); margin:4px 0 32px; }
+.moon svg { height:16px; width:16px; fill:currentColor; }
+.moon .arrow { width:10px; stroke:currentColor; fill:none; stroke-width:2; }
+.plot { position:relative; margin:0 10px 38px 26px; touch-action:pan-y; user-select:none; font-size:12px; color:var(--lt-muted); }
+.height .plot { height:174px; background:#071c2b; }
+.curve { position:absolute; width:100%; height:100%; }
+.plot .tick, .plot .sun, .plot .marker, .plot .transition { position:absolute; top:0; bottom:0; border-left:1px solid #304e5e; }
+.plot .tick span, .sun span, .marker span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
+.tick span { top:calc(100% + 7px); }
+.plot .level { position:absolute; width:100%; border-top:1px solid var(--lt-line); pointer-events:none; }
+.level span { position:absolute; right:calc(100% + 6px); transform:translateY(-50%); }
+.plot .sun, .plot .transition { border-left:1px dashed #7897a7; }
+.sun span { bottom:calc(100% + 7px); color:var(--lt-gust); display:flex; gap:3px; align-items:center; }
+.sun svg { width:17px; height:17px; }
+.plot .marker { border-color:var(--lt-aqua); border-width:2px; z-index:2; pointer-events:none; }
+.marker span { background:var(--lt-aqua); color:var(--lt-bg); padding:3px 6px; font-weight:700; border-radius:6px; bottom:calc(100% + 6px); }
+.marker i { position:absolute; width:11px; height:11px; transform:translate(-60%,-50%); background:var(--lt-aqua); border:1px solid var(--lt-bg); border-radius:50%; }
+.plot .lt-inspection { z-index:3; top:4px; font-size:12px; line-height:17px; color:var(--lt-ink); }
+.turns, .events > div, .strengths { background:#103044; border-radius:10px; }
+.turns { padding:14px 0; text-align:center; }
+.turns > div { flex:1; }
+.turns small, .events small { display:block; color:var(--lt-muted); font-size:12px; }
+.turns b, .events b { display:block; margin:5px 0 2px; font-size:14px; }
+.high { color:var(--lt-gust); }
+.low { color:#acd6ec; }
+.turns strong, .events strong { display:block; font-size:24px; }
+.turns .feet, .events .feet { font-weight:700; margin:2px 0 4px; }
+#trend { flex:0 0 24%; color:var(--lt-aqua); font-weight:bold; border-inline:1px solid var(--lt-line); padding:12px 0; }
+#trend svg { display:block; margin:0 auto 5px; width:32px; height:32px; }
+.events { gap:7px; margin:12px 0 18px; }
+.events > div { flex:1; text-align:center; padding:6px 0; }
+.events strong { font-size:clamp(15px,4.5vw,20px); }
+.events .feet { font-size:14px; }
+#flow { border-top:1px solid var(--lt-line); scroll-margin-top:calc(12px + env(safe-area-inset-top)); }
+#status { color:var(--lt-ink); font-size:15px; }
+#flow .plot { margin-top:34px; }
+.lane { position:relative; padding:4px 0 7px; }
+.lane b { color:var(--lt-ink); font-size:14px; }
+.rail { position:relative; margin-top:6px; height:17px; border-radius:9px; background:#143748; overflow:hidden; }
+.rail i { position:absolute; height:100%; background:var(--strength); }
+.s0 { --strength:#b9e1f2; }
+.s1 { --strength:#7bcde8; }
+.s2 { --strength:#2fa8dd; }
+.s3 { --strength:#f4a261; }
+.s4 { --strength:#e63946; }
+.s5 { --strength:#a4161a; }
+.strengths { display:grid; grid-template-columns:repeat(3,1fr); gap:9px 4px; font-size:12px; font-weight:bold; padding:12px 8px; }
+.strengths span::before, #status:not(:empty)::before { content:""; display:inline-block; width:11px; height:11px; margin-right:5px; border-radius:50%; background:var(--strength); }
+.disclaimer { color:var(--lt-muted); font-size:13px; margin:8px 0 16px; }
+.tides .lt-information { font-size:14px; }
+.tides .lt-information summary { min-height:44px; font-size:16px; padding:10px 0; font-weight:700; }
+@media(max-width:360px) {
+  .date-controls { gap:4px; }
+  .date-controls button, .date-controls time, #status { font-size:12px; }
+  .strengths { font-size:11px; padding-inline:5px; }
+  .turns strong { font-size:21px; }
+  .sun span { font-size:10px; }
+}

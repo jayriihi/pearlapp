@@ -1,0 +1,30 @@
+.direction-history .lt-shell { padding-top:var(--lt-safe-header-top,calc(env(safe-area-inset-top) + 12px)); }
+.direction-history .lt-header { padding:0; min-height:58px; }
+.direction-history::before { content:''; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top); background:#092131cc; backdrop-filter:blur(12px); z-index:15; }
+.dh-station { flex:1; font-size:22px; }
+.dh-title { display:flex; gap:16px; align-items:center; padding:14px 0; }
+.dh-title a { font-size:14px; font-weight:700; min-height:44px; display:flex; align-items:center; white-space:nowrap; }
+.dh-title h1 { font-size:20px; margin:0; }
+.dh-hero { display:flex; align-items:center; justify-content:space-between; padding:4px 0 14px; gap:8px; }
+.dh-hero h2 { font-size:13px; color:var(--lt-aqua); margin:0 0 8px; }
+#dh-current { font-size:clamp(36px,11vw,50px); letter-spacing:-.035em; white-space:nowrap; }
+#dh-time { margin:5px 0 0; color:var(--lt-muted); font-size:13px; }
+.dh-hero .lt-compass { align-self:center; }
+.dh-hero .lt-compass svg { width:74px; height:74px; }
+.dh-axis-head { margin:16px 2px 0 48px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:5px; font-size:10px; color:var(--lt-muted); }
+.dh-axis-head strong { color:var(--lt-gust); font-size:12px; white-space:nowrap; }
+.dh-axis-head span:last-child { text-align:right; }
+.dh-plot { height:clamp(340px,49dvh,520px); position:relative; margin-right:-8px; }
+#dh-chart { width:100%; height:100%; display:block; touch-action:pan-y; }
+#dh-summary { margin:14px 0 18px; font-size:14px; line-height:1.5; }
+#dh-summary > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:2px 0; }
+#dh-summary dt { color:var(--lt-muted); }
+#dh-summary dd { margin:0; color:var(--lt-gust); font-weight:700; text-align:right; }
+#dh-tooltip { white-space:pre-line; max-width:220px; font-size:12px; line-height:1.5; }
+#dh-understanding summary { font-size:15px; color:var(--lt-aqua); font-weight:700; padding:12px 0; }
+#dh-understanding p { font-size:13px; }
+@media(max-width:360px) { .dh-axis-head { font-size:9px; gap:2px; } .dh-axis-head strong { font-size:10px; } .dh-title h1 { font-size:18px; } .dh-station { font-size:20px; } }
+/* Use remaining phone height for the plot; small phones can scroll naturally. */
+.dh-title { padding-block:6px; }
+.dh-plot { height:max(340px,calc(100dvh - 490px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+#dh-understanding { padding:0 0 8px; }

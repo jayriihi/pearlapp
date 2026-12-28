@@ -1,0 +1,10 @@
+/* Shared clearance above secondary Live Winds headers. */
+:root { --lt-safe-header-top:calc(env(safe-area-inset-top) + 12px); }
+@media (max-width:1024px) and (pointer:coarse) {
+  /* The map's existing inner top padding is replaced, rather than stacked. */
+  .lt-standalone .live-winds-map .map-page { padding-top:var(--lt-safe-header-top); background:#092131; }
+  .lt-standalone .live-winds-map .map-header { padding-top:0; min-height:0; }
+  .lt-standalone .lt-development-page .lt-shell { padding-top:var(--lt-safe-header-top); }
+  .lt-standalone .lt-development-page .lt-preview { padding-top:6px; }
+  .lt-standalone .lt-preferences > main { margin-top:max(2rem,var(--lt-safe-header-top)); }
+}

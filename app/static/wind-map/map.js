@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const config = JSON.parse(document.getElementById('map-config').textContent);
+  const satellite = document.body.dataset.satellite;
   const message = document.getElementById('map-message');
   const messageText = document.getElementById('map-message-text');
   const retry = document.getElementById('retry-map');
@@ -16,6 +17,7 @@
   document.addEventListener('windmaplayout', scheduleLayout);
 
   document.getElementById('back-to-pearl').addEventListener('click', event => {
+    if (event.currentTarget.pathname.startsWith('/live-trace/')) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
     // Reuse the destination page's existing pageshow scroll-reset contract.
     try { sessionStorage.setItem('pearl_scroll_to_top_after_refresh', '1'); } catch (_) { /* ordinary navigation still works */ }
@@ -39,6 +41,7 @@
 
   function fitBermuda() {
     if (!ready) return;
+    map.invalidateSize({pan: false, animate: false});
     const short = map.getSize().y < 340;
     map.fitBounds(extent, { paddingTopLeft: [26, short ? 15 : 65], paddingBottomRight: [26, short ? 50 : 75], animate: false });
   }
@@ -167,6 +170,52 @@
     document.getElementById('bermuda-map').dataset.visibleLabels = count;
   }
 
+  async function addSatellite() {
+    const registration = await readJSON('../satellite/registration.json');
+    const [west, south, east, north] = registration.bounds;
+    const asset = registration.variants[satellite];
+    if (registration.projection !== 'EPSG:3857' || !asset) throw new Error('Invalid satellite registration');
+    function display(image) {
+      const layer = L.imageOverlay(config.dataUrl + '../satellite/' + image.filename,
+        [[south, west], [north, east]], { interactive: false, alt: 'Sentinel-2 imagery of Bermuda' });
+      return new Promise((resolve, reject) => {
+        layer.once('load', resolve);
+        layer.once('error', () => {
+          layer.remove();
+          reject(new Error('Satellite image unavailable'));
+        });
+        layer.addTo(map);
+      });
+    }
+    try {
+      await display(asset);
+    } catch (error) {
+      if (satellite !== 'balanced10') throw error;
+      await display(registration.variants.balanced);
+    }
+  }
+
+  async function addVectorMap() {
+    const [land, roads, context] = await Promise.all(['land.geojson', 'roads.geojson', 'context.geojson'].map(readJSON));
+    for (const collection of [land, roads, context]) {
+      if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error('Invalid geography');
+    }
+    L.geoJSON(land, { interactive: false, filter: feature => feature.properties.render !== false,
+      style: { color: '#9dafad', weight: .8, opacity: 1,
+      fillColor: '#b9c9c4', fillOpacity: 1, smoothFactor: 0 } }).addTo(map);
+    const roadLayer = L.geoJSON(roads, { interactive: false, style: feature => ({ color: '#829a99',
+      weight: feature.properties.kind === 'main' ? .8 : .5,
+      opacity: feature.properties.kind === 'local' ? 0 : .45 }) }).addTo(map);
+    const roadDetail = () => roadLayer.eachLayer(layer => {
+      const kind = layer.feature.properties.kind;
+      layer.setStyle({ opacity: kind === 'local' ? (map.getZoom() >= 14 ? .28 : 0) : .45,
+        weight: kind === 'main' ? (map.getZoom() >= 13 ? 1.3 : .8) : .6 });
+    });
+    map.on('zoomend', roadDetail);
+    L.geoJSON(context, { interactive: false, style: { color: '#81989a', weight: 3, opacity: .8 } }).addTo(map);
+    return roadDetail;
+  }
+
   async function load() {
     if (loading || ready) return;
     loading = true;
@@ -174,27 +223,17 @@
     messageText.textContent = 'Loading Bermuda…';
     try {
       if (!window.L) throw new Error('Leaflet is unavailable');
-      const [land, roads, context, places, metadata] = await Promise.all([
-        'land.geojson', 'roads.geojson', 'context.geojson', 'labels.geojson', 'metadata.json'
-      ].map(readJSON));
-      for (const collection of [land, roads, context, places]) {
-        if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error('Invalid geography');
-      }
       if (!map) makeMap();
-      L.geoJSON(land, { interactive: false, filter: feature => feature.properties.render !== false,
-        style: { color: '#9dafad', weight: .8, opacity: 1,
-        fillColor: '#b9c9c4', fillOpacity: 1, smoothFactor: 0 } }).addTo(map);
-      const roadLayer = L.geoJSON(roads, { interactive: false, style: feature => ({ color: '#829a99',
-        weight: feature.properties.kind === 'main' ? .8 : .5,
-        opacity: feature.properties.kind === 'local' ? 0 : .45 }) }).addTo(map);
-      const roadDetail = () => roadLayer.eachLayer(layer => {
-        const kind = layer.feature.properties.kind;
-        layer.setStyle({ opacity: kind === 'local' ? (map.getZoom() >= 14 ? .28 : 0) : .45,
-          weight: kind === 'main' ? (map.getZoom() >= 13 ? 1.3 : .8) : .6 });
-      });
-      map.on('zoomend', roadDetail);
-      L.geoJSON(context, { interactive: false, style: { color: '#81989a', weight: 3, opacity: .8 } }).addTo(map);
-      addLabels(places.features);
+      const metadata = await readJSON('metadata.json');
+      let updateRoads;
+      if (satellite) {
+        await addSatellite();
+      } else {
+        const places = await readJSON('labels.geojson');
+        if (places.type !== 'FeatureCollection' || !Array.isArray(places.features)) throw new Error('Invalid labels');
+        updateRoads = await addVectorMap();
+        addLabels(places.features);
+      }
       addStation();
       const [west, south, east, north] = metadata.bounds;
       extent = L.latLngBounds([south, west], [north, east]);
@@ -202,7 +241,7 @@
       message.hidden = true;
       fitButton.disabled = false;
       fitBermuda();
-      roadDetail();
+      updateRoads?.();
       scheduleLayout();
       // Animation failure must not break geography, map controls or navigation.
       try {

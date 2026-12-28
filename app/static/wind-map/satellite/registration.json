@@ -1,0 +1,54 @@
+{
+  "source": "Copernicus Browser \u00b7 Sentinel-2 L2A",
+  "date": "2026-12-15",
+  "source_crs": "EPSG:4326",
+  "bounds": [
+    -64.9614715576172,
+    32.22180539324502,
+    -64.48734283447267,
+    32.48341118817321
+  ],
+  "pixel_degrees": [
+    0.0001896514892578125,
+    0.00016029766846089872
+  ],
+  "projection": "EPSG:3857",
+  "size": [
+    2500,
+    1633
+  ],
+  "variants": {
+    "balanced": {
+      "filename": "balanced-79a4f2b90da8.webp",
+      "bytes": 457358,
+      "sha256": "79a4f2b90da805e9751ec90b9e1d46b1872d045c49b94aab47eae4970d875154",
+      "quality": 84,
+      "feather_pixels": {
+        "west": 180,
+        "east": 180,
+        "north": 160,
+        "south": 100
+      }
+    },
+    "balanced10": {
+      "filename": "balanced10-83-c28eb1587fc2.webp",
+      "bytes": 997580,
+      "sha256": "c28eb1587fc24407d53f4a72acf8be11319c6e0c49d709b692e8d83106b58e73",
+      "quality": 83,
+      "size": [
+        4459,
+        2912
+      ],
+      "source": "Earth Search \u00b7 Sentinel-2B L2A",
+      "product": "S2B_MSIL2A_20261215T151349_N0513_R125_T20SLA_20261215T184500.SAFE",
+      "source_crs": "EPSG:32620",
+      "source_pixel_metres": 10,
+      "feather_pixels": {
+        "west": 321,
+        "east": 321,
+        "north": 285,
+        "south": 178
+      }
+    }
+  }
+}

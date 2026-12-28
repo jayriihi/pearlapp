@@ -1,0 +1,43 @@
+{% set installation = prototype_installation %}
+{% set analytics_preferences = dict(analytics_preferences, url=prototype_analytics_url) %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2738">
+  <title>Development details · Live Winds</title>
+  <link rel="icon" href="{{ url_for('static', filename='icons/favicon.ico') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-logo-180x180_v3.png') }}">
+  {% include '_analytics.html' %}
+  {% set install_ui = false %}
+  {% include 'live_trace/_pwa_head.html' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/live-trace.css') }}?v=6">
+  <script id="live-trace-config" type="application/json">{{ config | tojson }}</script>
+</head>
+<body class="live-trace lt-development-page"><div class="lt-shell">
+  <div class="lt-preview"><strong>LIVE WINDS / LOCAL PREVIEW</strong><span>Development only</span></div>
+  <main class="lt-main lt-development">
+    <h1>Development details</h1>
+    <p>{{ stations[station] }} · {{ hours }}h history</p>
+    <a id="lt-development-back" href="{{ return_url }}">Back to Live Winds</a>
+    <section class="lt-information" id="lt-development-details" aria-label="Technical documentation and testing controls">
+      {% if station == 'pearl' %}<p>Pearl firmware: speed is the mean of the last 120 valid one-second samples; direction is their circular mean. Gust is the highest three-sample mean in the five-minute field block. These are nominal windows; missing sensor input affects actual sample coverage. Bearings are from true north.</p>{% else %}<p>Measurement windows and bearing reference for this station have not been verified. No Pearl-specific averaging periods are assumed.</p>{% endif %}
+      <p>Period mean and trend use reported samples, not continuous measurements. Statistics exclude the opening boundary reading and include the latest reading. Coverage counts valid speed readings. Mean direction is the circular mean of the selected period's valid bearings. Trend requires three sufficiently spaced speed readings in each 15-minute window.</p>
+      <p>Forecast lines are separate from observations. Hollow circles indicate supplied native model timestamps. Values between them are interpolated estimates; no intermediate sample markers are generated. Direction uses the shortest circular path. A forecast is not an observation or an uncertainty interval.</p>
+      <p>Compass and chart arrows point where the wind travels towards. Direction text retains the meteorological bearing the wind comes from.</p>
+      <p>The observation boundary stays at the latest station timestamp, including when data is stale. Stale or insufficient forecast coverage is hidden.</p>
+      <form id="lt-development-controls" action="{{ url_for('live_trace.page', hours=hours) }}" method="get">
+        <input type="hidden" name="station" value="{{ station }}">
+        <label for="lt-resolution">Simulated native resolution</label>
+        <select name="forecast_resolution" id="lt-resolution"><option value="1h" {{ 'selected' if config.resolution == '1h' }}>Hourly</option><option value="2h" {{ 'selected' if config.resolution == '2h' }}>Two-hourly</option><option value="off" {{ 'selected' if config.resolution == 'off' }}>Unavailable (outage review)</option></select>
+        <button type="submit" id="lt-development-apply">Apply to Live Winds</button>
+      </form>
+      <p id="lt-forecast-metadata">{% if config.forecast %}{{ 'Simulated model points' if config.forecast.simulated else 'WG Mix native forecast points' }} · issued <time datetime="{{ forecast_issued_at }}">{{ forecast_issued_at }}</time>. Future window: {{ config.forecast_minutes }} minutes.{% else %}Forecast unavailable. Selected simulation: {{ config.resolution }}. Live history remains available.{% endif %}</p>
+      <p>The resolution selector affects explicitly enabled local simulations only. WG Mix always uses the timestamps provided by Windguru; it cannot be resampled through this control.</p>
+      <p>Wind Map returns to your selected Live Winds view. Replay opens the existing Sessions page.</p>
+      <a href="{{ url_for('winds', hours=hours, station=station) }}">Original wind dashboard</a>
+    </section>
+  </main>
+</div></body>
+</html>
