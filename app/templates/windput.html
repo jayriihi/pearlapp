@@ -4,6 +4,7 @@
   <input type="hidden" name="sessiondatetime" value="{{ values.start }}">
   <input type="hidden" name="duration" value="{{ values.duration }}">
   <input type="hidden" name="fold" value="{{ values.fold }}">
+  <div class="replay-source">
   <label class="heading" for="station">Station</label>
   <div class="station">
     <select id="station" name="station">
@@ -20,6 +21,8 @@
     </div>
     {% include 'live_trace/_calendar.html' %}
   </div>
+  </div>
+  <div class="replay-times">
   <div class="times">
     <label>Start<input id="start" type="time" required value="{{ values.start[11:16] }}"></label>
     <span aria-hidden="true">→</span>
@@ -43,5 +46,6 @@
   </div>
   <p id="validation" role="alert" hidden></p>
   <button type="submit" id="view-replay">View replay</button>
+  </div>
 </form>
 {% endblock %}

@@ -219,10 +219,20 @@ def navigation_context():
     return hours, station, resolution
 
 
-@bp.get("/map")
-def wind_map():
+def selected_tide_date(value):
     from datetime import date
     from app.live_trace import tides
+
+    today = datetime.now(tides.BDA).date()
+    try:
+        selected = date.fromisoformat(value)
+    except ValueError:
+        return today
+    return selected if today <= selected <= today + tides.LIMIT * tides.DAY else today
+
+
+@bp.get("/map")
+def wind_map():
     from app.wind_map_config import PEARL_STATION
     from app.wind_map_observation import POLL_SECONDS, STALE_SECONDS
 
@@ -231,18 +241,14 @@ def wind_map():
     hours, station, resolution = navigation_context()
     history = url_for("live_trace.page", hours=hours, station=station, forecast_resolution=resolution)
     destination = history
+    tide_date = None
     if "tide_date" in request.args:
-        today = datetime.now(tides.BDA).date()
-        try:
-            selected = date.fromisoformat(request.args["tide_date"])
-        except ValueError:
-            selected = today
-        if not today <= selected <= today + tides.LIMIT * tides.DAY:
-            selected = today
-        destination = url_for("live_trace.tides_page", date=selected, hours=hours,
+        tide_date = selected_tide_date(request.args["tide_date"])
+        destination = url_for("live_trace.tides_page", date=tide_date, hours=hours,
                               station=station, forecast_resolution=resolution)
     response = make_response(render_template("wind_map.html", station=PEARL_STATION,
         satellite="balanced10", trace_return=destination, trace_history=history,
+        nav_station=station, hours=hours, config={"resolution": resolution}, tide_date=tide_date,
         poll_seconds=POLL_SECONDS, stale_seconds=STALE_SECONDS))
     response.headers.update({"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"})
     return response
@@ -300,6 +306,21 @@ def tide():
 
 def register_live_trace(app):
     app.config.setdefault("LIVE_TRACE_DEFAULT", os.environ.get("LIVE_TRACE_DEFAULT", "").lower() in {"1", "true", "yes", "on"})
+
+    @app.context_processor
+    def live_winds_navigation():
+        if request.endpoint in {"dewpoint", "about", "upwindsports"}:
+            hours, station, resolution = navigation_context()
+            enabled = current_app.config["LIVE_TRACE_ENABLED"]
+            context = dict(hours=hours, station=station, forecast_resolution=resolution)
+            tide_date = selected_tide_date(request.args["date"]) if "date" in request.args else None
+            map_context = dict(context, tide_date=tide_date) if tide_date else context
+            return dict(hours=hours, station=station, config={"resolution": resolution},
+                        trace_enabled=enabled, public_release=production_release(), tide_date=tide_date,
+                        live_url=url_for("live_trace.page" if enabled else "winds", **context),
+                        map_url=url_for("live_trace.wind_map", **map_context)
+                        if enabled and pwa_available() else url_for("wind_map.page"))
+        return {}
 
     @app.before_request
     def released_entry_points():

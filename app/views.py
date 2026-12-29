@@ -18,13 +18,13 @@ BERMUDA_TZ = ZoneInfo("Atlantic/Bermuda")
 # this same configuration from the template for its display-only bands.
 DEW_POINT_COMFORT_BANDS = (
     {"minimum": 80, "maximum": None, "range": "80+", "description": "Indoors, AC on", "color": "#3f454c", "chart_color": "#eef0f2", "text_color": "#ffffff"},
-    {"minimum": 75, "maximum": 80, "range": "75–80", "description": "Extremely uncomfortable", "color": "#7a2731", "text_color": "#ffffff"},
+    {"minimum": 75, "maximum": 80, "range": "75–79", "description": "Extremely uncomfortable", "color": "#7a2731", "text_color": "#ffffff"},
     {"minimum": 70, "maximum": 75, "range": "70–74", "description": "Very uncomfortable", "color": "#d9554d", "text_color": "#212529"},
     {"minimum": 65, "maximum": 70, "range": "65–69", "description": "Moderately uncomfortable", "color": "#e8a34c", "text_color": "#212529"},
     {"minimum": 60, "maximum": 65, "range": "60–64", "description": "Slightly uncomfortable", "color": "#eee28a", "text_color": "#212529"},
     {"minimum": 55, "maximum": 60, "range": "55–59", "description": "Comfortable", "color": "#75ad87", "text_color": "#212529"},
     {"minimum": 50, "maximum": 55, "range": "50–54", "description": "Very comfortable", "color": "#7398ca", "text_color": "#ffffff"},
-    {"minimum": -999, "maximum": 50, "range": "0–50", "description": "Dry, Superhuman", "color": "#eef0f2", "text_color": "#212529"},
+    {"minimum": -999, "maximum": 50, "range": "Below 50", "description": "Dry, Superhuman", "color": "#eef0f2", "text_color": "#212529"},
 )
 
 
@@ -473,7 +473,7 @@ def replay_page(values, records, now, result=None, error=None, status=200, gener
     context = dict(station=origin, hours=hours, forecast_resolution=resolution)
     enabled = app.config["LIVE_TRACE_ENABLED"]
     live_url = url_for("live_trace.page" if enabled else "winds", **context)
-    map_url = url_for("live_trace.wind_map", **context) if production_release() else url_for("wind_map.page")
+    map_url = url_for("live_trace.wind_map", **context) if enabled and (production_release() or local_simulation_allowed()) else url_for("wind_map.page")
     first = replay.local(records[0]["timestamp"]) if records else None
     last = replay.local(records[-1]["timestamp"]) if records else None
     today = replay.local(now).date()

@@ -19,14 +19,15 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/tides.css') }}?v=3">
   <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/replay.css') }}?v=1">
   {% if result %}
-  <script src="{{ url_for('static', filename='live-trace/live-trace.js') }}?v=12" defer></script>
-  <script src="{{ url_for('static', filename='live-trace/replay-chart.js') }}?v=1" defer></script>
+  <script src="{{ url_for('static', filename='live-trace/live-trace.js') }}?v=14" defer></script>
+  <script src="{{ url_for('static', filename='live-trace/replay-chart.js') }}?v=3" defer></script>
   {% else %}
   <script src="{{ url_for('static', filename='live-trace/tides-calendar.js') }}?v=2" defer></script>
   {% endif %}
   <script src="{{ url_for('static', filename='live-trace/replay.js') }}?v=1" defer></script>
+  {% include 'live_trace/_responsive.html' %}
 </head>
-<body class="live-trace tides replay">
+<body class="live-trace tides replay {{ 'replay-result' if result else 'replay-input' }}">
   <div class="lt-shell">
     <header class="lt-header">
       <a class="lt-home-link" href="{{ live_url }}" aria-label="Back to Live Winds"><svg class="lt-sail" viewBox="0 0 32 34" aria-hidden="true"><path d="M18 1 2 25l13-3zM21 6l8 18-10-3zM3 28l26-2-5 5z" fill="currentColor"/></svg></a>

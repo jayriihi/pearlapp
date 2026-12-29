@@ -156,7 +156,13 @@
       plot.setPointerCapture(pointer);
       move(event);
     };
-    plot.onpointermove = event => { if (pointer === event.pointerId) move(event); };
+    plot.onpointermove = event => {
+      if (pointer === event.pointerId) move(event);
+      else if (event.pointerType === 'mouse' && select('.desktop-nav')) {
+        move(event);
+        finish();
+      }
+    };
     plot.onlostpointercapture = () => { pointer = null; finish(); };
     plot.onpointercancel = () => { pointer = null; clear(); };
     plot.onkeydown = event => {

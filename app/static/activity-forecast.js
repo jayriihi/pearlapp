@@ -4,11 +4,46 @@
   const BERMUDA = 'Atlantic/Bermuda';
   const configs = {
     dew: {field: 'dew_point', label: 'Dew Point (°F)', tooltipLabel: 'Dew Point', unit: '°F', color: '#1f2933', title: 'Dew point (°F)'},
-    temp: {field: 'temp', label: 'Temperature (°F)', tooltipLabel: 'Temperature', unit: '°F', color: '#b45309', title: 'Temperature (°F)'},
-    humidity: {field: 'humidity', label: 'Relative Humidity (%)', tooltipLabel: 'Humidity', unit: '%', color: '#2563a8', title: 'Relative humidity (%)'},
+    temp: {field: 'temp', label: 'Temperature (°F)', tooltipLabel: 'Temperature', unit: '°F', color: '#efbe83', title: 'Temperature (°F)'},
+    humidity: {field: 'humidity', label: 'Relative Humidity (%)', tooltipLabel: 'Humidity', unit: '%', color: '#60d8f3', title: 'Relative humidity (%)'},
   };
   const finite = value => typeof value === 'number' && Number.isFinite(value);
-  const series = (points, metric) => points.map(point => finite(point[configs[metric].field]) ? point[configs[metric].field] : null);
+  function valid(value, metric) {
+    return finite(value) && (metric === 'humidity' ? value >= 0 && value <= 100 : Math.abs(value) <= 200);
+  }
+  const series = (points, metric) => points.map(point => {
+    const value = point[configs[metric].field];
+    return valid(value, metric) ? value : null;
+  });
+
+  // Use all supplied samples, independently of the number of ticks that fit.
+  function axisBounds(values, metric) {
+    if (metric === 'dew') return {min: 45, max: 85, stepSize: 5};
+    const data = values.filter(value => valid(value, metric));
+    if (!data.length) return null;
+    const low = Math.min(...data), high = Math.max(...data);
+    const midpoint = (low + high) / 2;
+    if (metric === 'humidity') {
+      const lower = Math.max(0, 10 * Math.floor((low - 1) / 10));
+      const upper = Math.min(100, 10 * Math.ceil((high + 1) / 10));
+      const span = Math.max(40, upper - lower);
+      const centered = 10 * Math.round((midpoint - span / 2) / 10);
+      const min = Math.max(0, upper - span, Math.min(100 - span, lower, centered));
+      return {min, max: min + span, stepSize: 10};
+    }
+    for (const increment of [5, 1]) {
+      const center = Math.round(midpoint / increment) * increment;
+      if (center - 5 <= low - .5 && center + 5 >= high + .5) {
+        return {min: center - 5, max: center + 5, stepSize: 1};
+      }
+    }
+    const stepSize = high - low < 18 ? 2 : high - low < 42 ? 5 : 10;
+    return {
+      min: stepSize * Math.floor((low - 1) / stepSize),
+      max: stepSize * Math.ceil((high + 1) / stepSize),
+      stepSize
+    };
+  }
   const hasData = points => Object.keys(configs).some(metric => series(points, metric).some(value => value !== null));
   function forecastTime(item) {
     const date = new Date(item.timestamp * 1000);
@@ -46,8 +81,21 @@
       button.disabled = !available[button.dataset.duration];
       button.setAttribute('aria-disabled', String(button.disabled));
     });
-    const comfortBandsPlugin = {id: 'comfortBands', beforeDraw(chart) {
-      if (chart.$metric !== 'dew') return;
+    const comfortBandsPlugin = {id: 'comfortBands', afterLayout(chart) {
+      if (!legend) return;
+      const area = chart.chartArea;
+      const offset = chart.canvas.getBoundingClientRect().top - legend.getBoundingClientRect().top;
+      legend.style.setProperty('--legend-top', offset + area.top + 'px');
+      legend.style.setProperty('--legend-height', area.height + 'px');
+    }, beforeDraw(chart) {
+      if (chart.$metric !== 'dew') {
+        const {ctx, chartArea: area} = chart;
+        if (area) {
+          ctx.fillStyle = '#081f2e';
+          ctx.fillRect(area.left, area.top, area.width, area.height);
+        }
+        return;
+      }
       const {ctx, chartArea, scales: {y}} = chart;
       if (!chartArea || !y) return;
       config.comfortBands.forEach(band => {
@@ -61,10 +109,12 @@
       const selected = times[duration];
       return duration === '7d' ? index > 0 && selected[index]?.dateKey !== selected[index - 1]?.dateKey : selected[index]?.hourNumber === 0;
     }
+    const legend = doc.querySelector?.('.comfort-legend');
     const chart = new Chart(doc.getElementById('dewPointChart'), {
       type: 'line', data: {labels: points[duration].map(point => point.timestamp), datasets: []},
       options: {
-        responsive: true, maintainAspectRatio: false,
+        responsive: true, maintainAspectRatio: false, animation: false,
+        layout: {padding: {top: 6, right: 6}},
         interaction: {intersect: false, mode: 'index'},
         onClick(event, ignored, activeChart) {
           const nearest = activeChart.getElementsAtEventForMode(event, 'nearest', {intersect: true}, false);
@@ -77,16 +127,17 @@
         },
         scales: {
           x: {offset: false, grid: {
-            color: context => major(context.index) ? 'rgba(33,37,41,.24)' : (duration === '7d' ? context.index % 2 === 0 : times[duration][context.index]?.hourNumber % 6 === 0) ? 'rgba(33,37,41,.10)' : 'transparent',
+            color: context => context.chart.$metric !== 'dew' ? (major(context.index) ? '#46667a' : '#304e5e66') : major(context.index) ? 'rgba(33,37,41,.24)' : (duration === '7d' ? context.index % 2 === 0 : times[duration][context.index]?.hourNumber % 6 === 0) ? 'rgba(33,37,41,.10)' : 'transparent',
             lineWidth: context => major(context.index) ? 1.25 : 1,
-          }, ticks: {autoSkip: false, maxRotation: 0, font: {size: 11}, callback(value, index) {
+          }, ticks: {color: '#abc2cf', autoSkip: false, maxRotation: 0, font: {size: 12}, callback(value, index) {
             const selected = times[duration], time = selected[index];
             if (!time || !tickIndices(selected, this.chart.width, duration === '7d').includes(index)) return '';
             return duration === '7d' ? [time.day, time.date] : time.hourNumber === 0 || index === 0 ? [time.day, time.hour] : time.hour;
           }}},
-          y: {min: 45, max: 85, ticks: {stepSize: 5}, title: {display: true, text: configs.dew.title}, grid: {color: 'rgba(33,37,41,.10)'}},
+          y: {min: 45, max: 85, ticks: {stepSize: 5, color: '#abc2cf', font: {size: 12}, maxTicksLimit: 11},
+            title: {display: false, text: configs.dew.title}, grid: {color: 'rgba(33,37,41,.10)'}},
         },
-        plugins: {legend: {display: false}, tooltip: {callbacks: {
+        plugins: {legend: {display: false}, tooltip: {backgroundColor: '#092131', borderColor: '#65818f', borderWidth: 1, displayColors: false, callbacks: {
           title: items => times[duration][items[0].dataIndex].tooltip,
           label: item => `${configs[metric].tooltipLabel}: ${item.raw}${configs[metric].unit}`,
         }}},
@@ -117,13 +168,22 @@
       chart.$metric = metric; chart.$duration = duration;
       chart.data.labels = points[duration].map(point => point.timestamp);
       chart.data.datasets = [{type: 'line', data: values, label: settings.label, borderColor: settings.color,
+        backgroundColor: settings.color + '14', fill: metric === 'dew' ? false : 'start',
         borderWidth: 2.5, tension: .28, cubicInterpolationMode: 'monotone',
-        pointRadius: 0, pointHoverRadius: 4, pointHitRadius: 12, spanGaps: false}];
+        pointRadius: values.filter(finite).length === 1 ? 3 : 0, pointHoverRadius: 4, pointHitRadius: 12, spanGaps: false}];
       const y = chart.options.scales.y;
       y.beginAtZero = false; y.title.text = settings.title;
-      y.min = metric === 'dew' ? 45 : metric === 'humidity' ? 0 : undefined;
-      y.max = metric === 'dew' ? 85 : metric === 'humidity' ? 100 : undefined;
-      y.ticks.stepSize = metric === 'dew' ? 5 : metric === 'humidity' ? 10 : undefined;
+      const bounds = axisBounds(values, metric);
+      y.min = bounds?.min;
+      y.max = bounds?.max;
+      y.ticks.stepSize = bounds?.stepSize;
+      y.grid.color = metric === 'dew' ? 'rgba(33,37,41,.10)' : '#304e5e';
+      const unit = doc.getElementById('forecast-unit');
+      if (unit) unit.textContent = settings.unit;
+      const cadence = doc.getElementById('forecast-cadence');
+      if (cadence) cadence.textContent = weekly ? '3-hourly' : 'Hourly';
+      const wrapper = chart.canvas.parentElement;
+      if (wrapper) wrapper.hidden = !values.some(finite);
       doc.getElementById('forecast-heading').textContent = weekly ? '7-day forecast' : '48-hour forecast';
       doc.getElementById('forecast-subtitle').textContent = weekly ? 'Three-hourly conditions' : 'Hourly conditions';
       const count = values.filter(value => value !== null).length;
@@ -192,7 +252,7 @@
     render(true);
     return chart;
   }
-  if (typeof module === 'object' && module.exports) module.exports = {mount, series, hasData, forecastTime, tickIndices};
+  if (typeof module === 'object' && module.exports) module.exports = {axisBounds, mount, series, hasData, forecastTime, tickIndices};
   if (root.document) root.document.addEventListener('DOMContentLoaded', () => {
     const config = root.document.getElementById('activity-forecast-config');
     if (config) mount(root, root.document, root.Chart, JSON.parse(config.textContent));

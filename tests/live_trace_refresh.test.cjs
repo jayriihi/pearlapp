@@ -14,12 +14,58 @@ function harness(options={}) {
     fetch:()=>{calls++;if(options.fetch)return options.fetch();return new Promise(resolve=>{resolveFetch=resolve;});}});
   if(options.storageBlocked)win.sessionStorage.getItem=()=>{throw Error('blocked');};
   const controller=createController(win,doc,{station:'pearl',url:'/live-trace/data/3?station=pearl',observationMs:()=>observed,
+    desktop:options.desktop,canAutoRefresh:options.canAutoRefresh,
     state:(...value)=>states.push(value),result:value=>results.push(value),apply:value=>{applied.push(value);return options.apply?options.apply(value):'updated';}});
   function advance(ms){now+=ms;perf+=ms;let ready;do{ready=[...timers].filter(([,t])=>t.at<=perf);for(const[key,t]of ready){timers.delete(key);t.fn();}}while(ready.length);}
   return {win,doc,controller,data,states,results,applied,advance,flush:()=>advance(0),get calls(){return calls;},
     get now(){return now;},advanceWall:ms=>{now+=ms;},setObserved:value=>{observed=value;},respond:(payload={})=>resolveFetch({ok:true,json:async()=>payload})};
 }
 const microtasks=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
+test('desktop checks once per reporting cycle and waits for inspection and visibility',async()=>{
+  let inspecting=true;
+  const desktop=emitter({matches:true});
+  const h=harness({desktop,canAutoRefresh:()=>!inspecting});
+  h.flush();
+  h.advance(299999);
+  assert.equal(h.calls,0);
+  h.advance(1);
+  await microtasks();
+  assert.equal(h.calls,0);
+  inspecting=false;
+  h.advance(1000);
+  await microtasks();
+  assert.equal(h.calls,1);
+  h.win.emit('focus');
+  h.flush();
+  assert.equal(h.calls,1);
+  h.respond();
+  await microtasks();
+  h.doc.visibilityState='hidden';
+  h.doc.emit('visibilitychange');
+  h.advance(600000);
+  await microtasks();
+  assert.equal(h.calls,1);
+  h.doc.visibilityState='visible';
+  h.doc.emit('visibilitychange');
+  h.flush();
+  await microtasks();
+  assert.equal(h.calls,2);
+  h.respond();
+  await microtasks();
+  desktop.matches=false;
+  desktop.emit('change');
+  h.advance(600000);
+  assert.equal(h.calls,2);
+});
+test('mobile and touch-only tablets do not schedule periodic requests',async()=>{
+  for(const desktop of [undefined,emitter({matches:false})]){
+    const h=harness({desktop});
+    h.flush();
+    h.advance(900000);
+    await microtasks();
+    assert.equal(h.calls,0);
+  }
+});
 test('button and pull share one request, reject rapid repeats and release the lock after success',async()=>{
  const h=harness(),a=h.controller.refresh('button'),b=h.controller.refresh('pull');assert.equal(a,b);await microtasks();assert.equal(h.calls,1);
  h.respond({reading:1});assert.equal(await a,true);assert.deepEqual(h.applied,[{reading:1}]);assert.equal(h.controller.pending,false);assert.equal(h.win.pearlRefreshPending,false);
