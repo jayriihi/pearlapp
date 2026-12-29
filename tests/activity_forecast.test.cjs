@@ -9,7 +9,8 @@ function harness({preference, extended, storageBlocked=false, analyticsThrows=fa
       classList:{toggle(){}},setAttribute(k,v){this.attributes[k]=v;},
       addEventListener(k,fn){handlers[k]=fn;},click(){handlers.click?.();}};
   }
-  const ids=Object.fromEntries(['forecast-status','forecast-heading','forecast-subtitle','dewPointChart'].map(id=>[id,element()]));
+  const ids=Object.fromEntries(['forecast-status','forecast-heading','forecast-subtitle','forecast-unit','dewPointChart'].map(id=>[id,element()]));
+  ids.dewPointChart.parentElement=element();
   ids.dewPointChart.contains=target=>target===ids.dewPointChart;
   const periods=['48h','7d'].map(duration=>element({duration}));
   const metrics=['dew','temp','humidity'].map(metric=>element({metric}));
@@ -175,4 +176,52 @@ test('native retouch cancels dismissal, multi-touch waits for the last release, 
  h.listeners.touchend(event([2]));assert.equal(h.timers.size,0);h.listeners.touchcancel(event([3]));assert.equal(h.timers.size,1);
  h.listeners.touchstart({target:h.ids['forecast-heading'],changedTouches:[{identifier:4}]});
  assert.equal(h.timers.size,0);assert.deepEqual(h.chart.tooltip.getActiveElements(),[]);
+});
+
+test('axis limits follow the forecast extrema, including the four design examples', () => {
+  const {axisBounds} = require('../app/static/activity-forecast.js');
+  for (const [metric, values, min, max, stepSize] of [
+    ['temp', [69.6, 71.5], 65, 75, 1],
+    ['temp', [59.6, 71.5], 58, 74, 2],
+    ['humidity', [77, 90], 60, 100, 10],
+    ['humidity', [51, 90], 50, 100, 10],
+    ['humidity', [0], 0, 40, 10],
+    ['humidity', [100, 100], 60, 100, 10],
+    ['humidity', [17, 30, 45], 10, 50, 10],
+    ['humidity', [0, 100], 0, 100, 10],
+    ['temp', [70, 70], 65, 75, 1],
+    ['temp', [0], -5, 5, 1],
+    ['temp', [40, 85], 30, 90, 10],
+    ['dew', [50, 72], 45, 85, 5]
+  ]) {
+    assert.deepEqual(axisBounds([...values, null, NaN, Infinity, '12'], metric), {min, max, stepSize});
+  }
+  assert.equal(axisBounds([null, NaN, Infinity], 'temp'), null);
+  assert.equal(axisBounds([-1, 101, null], 'humidity'), null);
+  assert.deepEqual(series([{humidity: 0}, {humidity: -1}, {humidity: 101}], 'humidity'), [0, null, null]);
+});
+
+test('changing period and metric replaces both axis limits and units, including missing values', () => {
+  const h = harness({extended: [
+    {timestamp: 1796169600, temp: 59.6, humidity: 51},
+    {timestamp: 1796180400, temp: null, humidity: 101},
+    {timestamp: 1796191200, temp: 71.5, humidity: 90}
+  ]});
+  const y = h.chart.options.scales.y;
+  const check = (min, max, unit) => {
+    assert.deepEqual([y.min, y.max], [min, max]);
+    assert.equal(h.ids['forecast-unit'].textContent, unit);
+  };
+  h.periods[1].click();
+  assert.equal(h.ids.dewPointChart.parentElement.hidden, true);
+  h.metrics[1].click();
+  check(58, 74, '°F');
+  assert.equal(h.ids.dewPointChart.parentElement.hidden, false);
+  h.metrics[2].click();
+  check(50, 100, '%');
+  assert.deepEqual(h.chart.data.datasets[0].data, [51, null, 90]);
+  h.periods[0].click();
+  check(50, 90, '%');
+  h.metrics[0].click();
+  check(45, 85, '°F');
 });

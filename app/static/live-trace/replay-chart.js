@@ -129,7 +129,8 @@
     pointer(event);
   };
   canvas.onpointermove = event => {
-    if (canvas.hasPointerCapture(event.pointerId)) pointer(event);
+    if (canvas.hasPointerCapture(event.pointerId) ||
+        (event.pointerType === 'mouse' && document.querySelector('.desktop-nav'))) pointer(event);
   };
   document.addEventListener('pointerdown', event => {
     if (selected !== null && !canvas.contains(event.target) && !event.target.closest('[data-stamp]')) clear();

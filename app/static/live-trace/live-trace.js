@@ -230,11 +230,11 @@
         scales:{
           x:{type:'linear',min:range.min,max:range.max,offset:false,
             afterBuildTicks:scale => {scale.ticks = ticks(config, scale.width).map(value => ({value}));},
-            ticks:{autoSkip:false, maxRotation:0, align:context => context.chart.width < 360 ? 'center' : 'inner',font:{size:11,family:'Arial, Helvetica, sans-serif'},padding:9,
+            ticks:{autoSkip:false, maxRotation:0, align:context => context.chart.width < 360 ? 'center' : 'inner',font:{size:context => context.chart.width >= 900 ? 14 : 11,family:'Arial, Helvetica, sans-serif'},padding:9,
               callback:value => time(value),color:context => context.tick?.value === range.boundary ? '#40ddc3' : context.tick?.value > range.boundary ? '#b5c1f5' : '#abc2cf'},
             border:{display:false},grid:{color:'#284759',lineWidth:.8}},
           y:{type:'linear',min:0,max:yMaximum(config),border:{display:false},
-            ticks:{color:'#abc2cf',maxTicksLimit:6,font:{size:11,family:'Arial, Helvetica, sans-serif'},padding:8},grid:{color:'#2b495b',lineWidth:.8}}
+            ticks:{color:'#abc2cf',maxTicksLimit:6,font:{size:context => context.chart.width >= 900 ? 14 : 11,family:'Arial, Helvetica, sans-serif'},padding:8},grid:{color:'#2b495b',lineWidth:.8}}
         }}
     };
   }
@@ -304,6 +304,8 @@
     let clock = {server:config.server_time,perf:win.performance.now(),wall:win.Date.now()};
     const serverNow = () => clock.server + Math.max(0,win.performance.now()-clock.perf,win.Date.now()-clock.wall) / 1000;
     let chart = null, selected = null, freshnessTimer = null;
+    const desktop = win.matchMedia?.('(min-width: 1000px) and (min-height: 551px) and (hover: hover) and (pointer: fine)');
+    const polling = win.navigator.maxTouchPoints > 0 ? undefined : desktop;
     const inspectionTimer = dismissalTimer(win,() => dismiss());
     let range = bounds(config);
 
@@ -358,7 +360,18 @@
     }
     renderReadings();
 
-    function dismiss() {inspectionTimer.cancel();selected = null;byId('lt-inspection').hidden = true;chart?.draw();}
+    let deferredSnapshot = null;
+    function dismiss() {
+      inspectionTimer.cancel();
+      selected = null;
+      byId('lt-inspection').hidden = true;
+      chart?.draw();
+      if (deferredSnapshot && doc.visibilityState === 'visible') {
+        const next = deferredSnapshot;
+        deferredSnapshot = null;
+        applySnapshot(next, 'automatic');
+      }
+    }
     function positionInspection() {
       const panel = byId('lt-inspection');
       if (!chart || selected === null || panel.hidden) return;
@@ -415,11 +428,18 @@
     };
     if (win.Chart) {
       chart = new win.Chart(byId('lt-chart'), chartOptions(config,decorations));
-      byId('lt-chart').addEventListener('click', event => {
+      function inspectPointer(event) {
         const rect = chart.canvas.getBoundingClientRect();
         const x = (event.clientX - rect.left) * chart.width / rect.width;
-        if (x < chart.chartArea.left || x > chart.chartArea.right) return;
-        inspectAt(chart.scales.x.getValueForPixel(x));track('live_trace_chart_inspect');
+        if (x < chart.chartArea.left || x > chart.chartArea.right) return false;
+        inspectAt(chart.scales.x.getValueForPixel(x));
+        return true;
+      }
+      byId('lt-chart').addEventListener('pointermove', event => {
+        if (desktop?.matches && event.pointerType === 'mouse') inspectPointer(event);
+      });
+      byId('lt-chart').addEventListener('click', event => {
+        if (inspectPointer(event)) track('live_trace_chart_inspect');
       });
       byId('lt-chart').addEventListener('keydown', event => {
         if (event.key === 'Escape') {dismiss();return;}
@@ -460,7 +480,7 @@
       if (forecastExpiresIn <= 0) {
         config.forecast = null;
         config.forecast_status = 'expired';renderForecast();
-        dismiss();
+        if (!polling?.matches || selected > range.boundary) dismiss();
         if (chart) {chart.data.datasets = datasets(config);chart.update('none');}
       }
       if (config.forecast && finite(config.forecast.stale_at) && serverNow() >= config.forecast.stale_at && !config.forecast.stale) {
@@ -476,15 +496,20 @@
         config.forecast = null;
         renderForecast();
         byId('lt-forecast-status').textContent = 'Forecast unavailable · station readings are stale';
-        dismiss();
+        if (!polling?.matches || selected > range.boundary) dismiss();
         if (chart) {chart.data.datasets = datasets(config);chart.update('none');}
       }
       const ageDelay = age >= 360 ? 60000 : Math.max(1000,(360 - age) * 1000);
       const expiryDelay = forecastExpiresIn > 0 ? forecastExpiresIn * 1000 : 60000;
       if (doc.visibilityState === 'visible') freshnessTimer = win.setTimeout(ageAndFreshness,Math.max(1000,Math.min(60000,ageDelay,expiryDelay)));
     }
-    function applySnapshot(next) {
+    function applySnapshot(next, source) {
       if (!validSnapshot(config,next)) throw new Error('Invalid station snapshot');
+      if (source === 'automatic' && polling?.matches && (selected !== null || doc.visibilityState === 'hidden')) {
+        deferredSnapshot = next;
+        return 'deferred';
+      }
+      deferredSnapshot = null;
       const newer = !finite(obs.observed_at) || next.observation.observed_at > obs.observed_at;
       const warning = !byId('lt-status').hidden || obs.status !== 'live' || serverNow()-obs.observed_at >= 360;
       if ((!newer && next.observation.observed_at < obs.observed_at) || (warning && !newer)) {ageAndFreshness();return 'unchanged';}
@@ -510,9 +535,11 @@
     }
     const refreshController = win.LiveTraceRefresh.createController(win,doc,{
       station:config.station,url:config.refresh_url,
+      desktop:polling, canAutoRefresh:() => !polling?.matches || selected === null,
       observationMs:() => finite(obs.observed_at) ? win.Date.now()-Math.max(0,serverNow()-obs.observed_at)*1000 : null,
       apply:applySnapshot,state:refreshState,
-      result(outcome) {
+      result(outcome,source) {
+        if (source === 'automatic' && polling?.matches && outcome !== 'failed') return;
         const messages = {updated:'Wind readings updated.',unchanged:'No newer station update yet.',stale:'Station readings are still out of date.',failed:'Could not refresh. Previous readings retained.'};
         feedback.textContent = messages[outcome];feedback.hidden = false;
         win.clearTimeout(feedbackTimer);feedbackTimer = win.setTimeout(() => {feedback.hidden = true;},4000);
@@ -531,10 +558,13 @@
     win.refreshPearlPage = () => refreshController.refresh('button');
     byId('lt-refresh').addEventListener('click',win.refreshPearlPage);
     ageAndFreshness();
-    doc.addEventListener('visibilitychange',() => {if (doc.visibilityState === 'hidden') dismiss();ageAndFreshness();});
+    doc.addEventListener('visibilitychange',() => {
+      if (doc.visibilityState === 'hidden' || deferredSnapshot) dismiss();
+      ageAndFreshness();
+    });
     win.addEventListener('pageshow',ageAndFreshness);
     win.addEventListener('focus',ageAndFreshness);
-    win.addEventListener('pagehide',() => {win.clearTimeout(freshnessTimer);dismiss();});
+    win.addEventListener('pagehide',() => {win.clearTimeout(freshnessTimer);deferredSnapshot=null;dismiss();});
     byId('lt-station').addEventListener('change',event => {
       track('live_trace_station_select',{selected_station:event.target.value});
       const url = new URL(win.location.href);url.searchParams.set('station',event.target.value);win.location.assign(url.href);

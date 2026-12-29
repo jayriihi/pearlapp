@@ -49,11 +49,11 @@
       if(navigationType(win)==='back_forward')track('history_navigation',{navigation_source:'history_restore'},'history-navigation');
       doc.addEventListener('click',event => {
         const link=event.target.closest?.('a[href]');
-        if (!link || !link.matches('.lt-home-link, .lt-bottom a, #lt-more a, .lt-map-link, #lt-direction-history-link, .lt-tide a, #lt-direction-back, #back-to-pearl, .live-winds-map .wordmark')) return;
+        if (!link || !link.matches('.lt-home-link, .station-link, .lt-bottom a, #lt-more a, .lt-map-link, #lt-direction-history-link, .lt-tide a, #lt-direction-back, #back-to-pearl, .live-winds-map .wordmark')) return;
         const url = new URL(link.href,win.location.href);
         if (url.origin !== win.location.origin) return; // Enhanced measurement owns outbound clicks.
         track('navigation_select',{destination:url.hash === '#flow' ? 'tidal_flow' : pageType(url.pathname),
-          navigation_location:link.closest('.lt-bottom') ? 'bottom_nav' : link.closest('#lt-more') ? 'more_menu' :
+          navigation_location:link.closest('.lt-bottom') ? (link.closest('.lt-bottom').classList?.contains('desktop-nav') ? 'header' : 'bottom_nav') : link.closest('#lt-more') ? 'more_menu' :
             link.matches('.lt-home-link, #back-to-pearl, .wordmark, #lt-direction-back') ? 'header' : 'inline'});
       });
       doc.addEventListener('toggle',event => {

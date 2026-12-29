@@ -9,6 +9,7 @@
 </div>
 {% if station_key == 'model' %}<p class="lt-model-notice">Modelled estimates for Crescent</p>{% endif %}
 {% if result.missing %}<p class="lt-status">Some readings are missing.</p>{% endif %}
+<div class="wind-overview">
 <section class="lt-hero" aria-label="Replay summary">
   <div class="lt-wind"><h2>MEAN WIND</h2><div class="lt-reading">{{ '%.1f'|format(result.mean) }}<span>kt</span></div></div>
   <div class="lt-gust"><h2>PEAK GUST</h2><div class="lt-reading">{% if result.peak %}{{ '%.1f'|format(result.peak.gust) }}<span>kt</span>{% else %}—{% endif %}</div></div>
@@ -22,6 +23,7 @@
   <span>Last 15 min vs first 15 min</span>
 </div>
 {% endif %}
+</div>
 <div class="chart-heading">
 <div class="lt-legend"><span><i class="lt-swatch lt-speed-swatch"></i>Wind · kt</span><span class="lt-gust-key"><i class="lt-swatch"></i>Gust</span><span>Tap or drag to inspect</span></div>
 <output id="inspection" aria-live="polite" hidden></output>

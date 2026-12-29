@@ -19,8 +19,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/live-trace.css') }}?v=11">
   <link rel="stylesheet" href="{{ url_for('static', filename='live-trace/direction-history.css') }}?v=4">
   <script id="direction-config" type="application/json">{{ config | tojson }}</script>
-  <script src="{{ url_for('static', filename='live-trace/refresh.js') }}?v=7" defer></script>
-  <script src="{{ url_for('static', filename='live-trace/direction-history.js') }}?v=3" defer></script>
+  <script src="{{ url_for('static', filename='live-trace/refresh.js') }}?v=9" defer></script>
+  <script src="{{ url_for('static', filename='live-trace/direction-history.js') }}?v=5" defer></script>
+  {% include 'live_trace/_responsive.html' %}
 </head>
 <body class="live-trace direction-history">
   <div id="lt-pull-indicator" class="lt-pull-indicator" role="status" hidden>{{ icon('refresh') }}<span class="lt-sr-only">Pull to refresh</span></div>
@@ -35,6 +36,7 @@
       <div class="dh-title"><a id="lt-direction-back" href="{{ return_url }}">‹ Live Winds</a><h1>Direction history</h1></div>
       <p class="lt-status" id="dh-status" role="status" hidden></p>
       {% if config.modeled %}<p class="lt-model-notice">MODELLED DATA · Crescent estimate, not station observations</p>{% endif %}
+      <div class="dh-layout">
       <section class="dh-hero" aria-label="Latest direction">
         <div><h2>WIND FROM NOW</h2><strong id="dh-current">—</strong><p id="dh-time">Bermuda time</p></div>
         {% include 'live_trace/_compass.html' %}
@@ -48,6 +50,7 @@
           <div><dt id="dh-shift-label">{{ history_hours }}h net shift</dt><dd id="dh-shift">—</dd></div>
         </dl>
       </section>
+      </div>
       <details class="lt-information" id="dh-understanding" data-analytics-section="direction_chart"><summary>Understanding the chart</summary>
         <p>The chart shows how the wind direction has changed over the selected period, with the most recent reading at the top.</p>
         <p>The centre line represents the average wind direction. Movement to the left indicates an anticlockwise shift, while movement to the right indicates a clockwise shift.</p>

@@ -31,6 +31,7 @@
       const automatic = source === 'automatic', started = win.Date.now();
       if (win.pearlRefreshPending || leaving || (!automatic && !canRefresh())) return Promise.resolve(false);
       if (automatic) {
+        if (options.canAutoRefresh && !options.canAutoRefresh()) return Promise.resolve(false);
         if (!storageAvailable || doc.visibilityState !== 'visible' || win.navigator.onLine === false) return Promise.resolve(false);
         try {
           const record = read(), observed = options.observationMs();
@@ -52,7 +53,7 @@
           if (!response.ok) throw new Error('Station unavailable');
           const payload = await Promise.race([response.json(),expired]);
           if (leaving) return false;
-          const outcome = options.apply(payload);
+          const outcome = options.apply(payload, source);
           options.result(outcome,source);return true;
         } catch (_) {
           if (!leaving) options.result('failed',source);
@@ -62,21 +63,44 @@
           manualAfter = win.performance.now()+DEBOUNCE;manualAfterWall = win.Date.now()+DEBOUNCE;win.pearlRefreshPending = false;
           if (storageAvailable) save({attemptedAt:started,retryAfter:Math.max(started+FIVE,win.Date.now()+FIVE),awaitingResult:false});
           options.state(false,source);
+          planCheck();
         }
       });
       return flight;
+    }
+    // Desktop only. Keep a single wake-up, aligned to the reporting cycle
+    // and the same cooldown used by resume and manual requests.
+    let wakeup;
+    function planCheck() {
+      if (!options.desktop) return;
+      win.clearTimeout(wakeup);
+      if (!options.desktop.matches || leaving || doc.visibilityState !== 'visible' ||
+          !storageAvailable || win.navigator.onLine === false || flight) return;
+      const now = win.Date.now();
+      const observed = options.observationMs();
+      let retryAfter;
+      try { retryAfter = read()?.retryAfter || 0; }
+      catch (_) { storageAvailable = false; return; }
+      const due = Math.max(retryAfter, Number.isFinite(observed) ? observed + FIVE : 0);
+      // A held inspection or a busy refresh can make an overdue check wait.
+      wakeup = win.setTimeout(schedule, Math.max(1000, due - now));
     }
     function check() {
       scheduled = false;
       if (doc.visibilityState !== 'visible' || leaving) return;
       if (flight) {if (win.Date.now() >= deadline) expire?.();return;}
       refresh('automatic');
+      planCheck();
     }
     function schedule() {if (!scheduled) {scheduled = true;win.setTimeout(check,0);}}
-    doc.addEventListener('visibilitychange',() => {if (doc.visibilityState === 'visible') schedule();});
+    doc.addEventListener('visibilitychange',() => {
+      if (doc.visibilityState === 'visible') schedule();
+      else win.clearTimeout(wakeup);
+    });
+    options.desktop?.addEventListener('change', planCheck);
     win.addEventListener('pageshow',() => {leaving = false;schedule();});
     win.addEventListener('focus',schedule);win.addEventListener('online',schedule);
-    win.addEventListener('pagehide',() => {leaving = true;abort?.abort();});
+    win.addEventListener('pagehide',() => {leaving = true;win.clearTimeout(wakeup);abort?.abort();});
     schedule();
     return {refresh,canRefresh,get pending() {return !!flight;}};
   }

@@ -136,7 +136,14 @@
     let down=null;
     canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY};if(e.pointerType==='mouse')inspectY(e);win.clearTimeout(timer);});
     function inspectY(e) {const r=canvas.getBoundingClientRect();inspect(model.end-Math.max(0,Math.min(1,(e.clientY-r.top-geometry.top)/(geometry.bottom-geometry.top)))*config.hours*3600,'pointer');}
-    canvas.addEventListener('pointermove',e=>{if(down)inspectY(e);});
+    canvas.addEventListener('pointermove',e=>{
+      if (down) inspectY(e);
+      else if (e.pointerType === 'mouse' && doc.querySelector('.desktop-nav')) {
+        win.clearTimeout(timer);
+        inspectY(e);
+        timer = win.setTimeout(dismiss,2000);
+      }
+    });
     win.addEventListener('pointerup',e=>{if(!down)return;if(Math.hypot(e.clientX-down.x,e.clientY-down.y)<10 || e.pointerType==='mouse')inspectY(e);down=null;timer=win.setTimeout(dismiss,2000);});
     canvas.addEventListener('pointercancel',()=>{down=null;timer=win.setTimeout(dismiss,2000);});
     canvas.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss();if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const i=selected?model.points.indexOf(selected):model.points.length-1;const p=model.points[Math.max(0,Math.min(model.points.length-1,i+(e.key==='ArrowUp'?1:-1)))];if(p)inspect(p.timestamp,'keyboard');win.clearTimeout(timer);timer=win.setTimeout(dismiss,2000);}});
